@@ -1,0 +1,116 @@
+// Bilder der Endgegner und ihrer Angriffe.
+import { TAU, C, oval, box, line, face, film } from './art.js';
+import { W, H } from './level.js';
+import { BOSSES, FOAM_NEED, FOG_LIFE, FOG_R, LOCK, WIND_H, bossParts, bossRadius, facing } from './boss.js';
+
+const lump = (g, r, q, color, off = 0) => { g.fillStyle = color; for (let i = 0; i < 8; i++) { const v = i / 8 * TAU + 0.3; oval(g, Math.cos(v) * r * 0.62, Math.sin(v) * r * 0.62 + off, q, q); } oval(g, 0, off, r * 0.8, r * 0.8); };
+const shape = (g, color, pts, r) => { g.fillStyle = color; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x * r, y * r) : g.moveTo(x * r, y * r))); g.closePath(); g.fill(); };
+const look = (g, b, r, x = -0.2, y = -1) => { g.save(); g.scale(r / 9, r / 9); face(g, { angry: !b.held }, x, y); g.restore(); };
+
+/* Bilder um (0, 0), Radius r */
+const BODY = {
+  lump(g, b, r, t, frost) {
+    lump(g, r, r * 0.42, '#5b1286', 2); lump(g, r, r * 0.38, frost ? '#7fb7ff' : ['#ff3b5c', '#ff5a2e', b.kind === 'king' ? '#1f7bff' : '#c22fd0'][b.stage - 1]);
+    ['#ffd93b', '#4fd35f', '#35b6ff', '#ff9ad0'].forEach((c, i) => { g.fillStyle = c; const v = i * 1.7 + 0.6; oval(g, Math.cos(v) * r * 0.68, Math.sin(v) * r * 0.68, r * 0.13, r * 0.13); });
+    g.fillStyle = '#ffffff55'; oval(g, -r * 0.35, -r * 0.55, r * 0.35, r * 0.16, -0.4);
+    look(g, b, r);
+  },
+  king(g, b, r, t, frost) {
+    BODY.lump(g, b, r, t, frost);
+    shape(g, '#ffd93b', [[-0.6, -0.75], [-0.7, -1.3], [-0.3, -1.05], [0, -1.45], [0.3, -1.05], [0.7, -1.3], [0.6, -0.75]], r); g.strokeStyle = C.ink; g.lineWidth = 1.2; g.stroke();
+  },
+  zisch(g, b, r, t, frost) { // roter Zwilling mit Flammenschopf
+    const k = 1 + (b.act === 'flames' ? 0.5 : 0) + Math.sin(t / 3) * 0.08;
+    g.save(); g.translate(0, -r * 0.5); g.scale(1, k); shape(g, '#ff9a1f', [[-0.75, 0.1], [-0.85, -0.7], [-0.45, -0.45], [-0.25, -1.15], [0.1, -0.6], [0.35, -1.25], [0.5, -0.5], [0.85, -0.75], [0.75, 0.1]], r); shape(g, '#ffe14d', [[-0.4, 0.1], [-0.3, -0.45], [0, -0.3], [0.2, -0.75], [0.45, 0.1]], r); g.restore();
+    g.fillStyle = '#8f0a22'; oval(g, 0, 2, r, r * 0.92); g.fillStyle = frost ? '#7fb7ff' : '#f0303f'; oval(g, 0, 0, r, r * 0.92);
+    g.fillStyle = '#ff8a7a'; oval(g, -r * 0.4, -r * 0.45, r * 0.32, r * 0.17, -0.5); g.fillStyle = '#ffd0a0'; oval(g, r * 0.05, r * 0.5, r * 0.5, r * 0.26);
+    look(g, b, r);
+  },
+  zasch(g, b, r, t, frost) { // blauer Zwilling mit Tropfenhut
+    g.fillStyle = '#0b3f9c'; oval(g, 0, 2, r, r * 0.92);
+    g.fillStyle = frost ? '#7fb7ff' : '#1f86ff'; g.beginPath(); g.moveTo(Math.sin(t / 9) * 3, -r * 1.75); g.quadraticCurveTo(r * 0.25, -r * 1.05, r * 0.8, -r * 0.55); g.lineTo(-r * 0.8, -r * 0.55); g.quadraticCurveTo(-r * 0.25, -r * 1.05, Math.sin(t / 9) * 3, -r * 1.75); g.fill(); oval(g, 0, 0, r, r * 0.92);
+    g.fillStyle = '#8fd0ff'; oval(g, -r * 0.4, -r * 0.5, r * 0.32, r * 0.17, -0.5); g.fillStyle = '#c8ecff'; oval(g, r * 0.05, r * 0.5, r * 0.5, r * 0.26);
+    look(g, b, r);
+  },
+  ghost(g, b, r, t, frost) { // Bettlaken mit Wäscheklammer
+    g.fillStyle = frost ? '#bfe0ff' : '#ffffff'; g.beginPath(); g.arc(0, -r * 0.1, r, Math.PI, 0);
+    for (let i = 0; i <= 6; i++) g.lineTo(r - i * r / 3, r * (0.95 + (i % 2 ? -0.22 : 0.05)) + Math.sin(t / 7 + i) * 2);
+    g.closePath(); g.fill(); g.strokeStyle = '#8a76d6'; g.lineWidth = 1.6; g.stroke();
+    g.fillStyle = '#e4dcff'; oval(g, r * 0.62, r * 0.25, r * 0.16, r * 0.5);
+    g.fillStyle = '#ff9a2e'; box(g, -r * 0.18, -r * 1.32, r * 0.14, r * 0.42, 1.5); box(g, r * 0.04, -r * 1.32, r * 0.14, r * 0.42, 1.5);
+    g.fillStyle = '#ffb3d1'; oval(g, -r * 0.6, r * 0.2, r * 0.16, r * 0.1); oval(g, r * 0.45, r * 0.2, r * 0.16, r * 0.1);
+    look(g, b, r, 0, -1.4);
+  },
+};
+
+function dragon(g, b, t, frost) {
+  const parts = bossParts(b), r = bossRadius(b), dir = facing(b), jade = frost ? '#7fb7ff' : '#12a877', gold = '#ffc62e';
+  for (let i = parts.length - 1; i > 0; i--) { // Schwanz zuerst
+    const [x, y, q] = parts[i], [px, py] = parts[i - 1], a = Math.atan2(py - y, px - x);
+    g.save(); g.translate(x, y); g.rotate(a);
+    if (i === parts.length - 1) shape(g, '#ff4f3d', [[0, 0], [-2.6, -1.2], [-1.6, 0], [-2.8, 1]], q);
+    g.fillStyle = '#ff4f3d'; g.beginPath(); g.moveTo(-q * 0.6, -q * 0.7); g.lineTo(-q * 0.2, -q * 1.6); g.lineTo(q * 0.6, -q * 0.7); g.fill();
+    g.fillStyle = '#0a6b4c'; oval(g, 0, 1.4, q * 1.12, q); g.fillStyle = i % 2 ? jade : '#2cc795'; oval(g, 0, 0, q * 1.12, q);
+    g.fillStyle = gold; oval(g, 0, q * 0.5, q * 0.72, q * 0.36);
+    g.restore();
+    if (i === 3 || i === 7) { g.fillStyle = gold; oval(g, x - 3, y + q + 2 + Math.sin(t / 9 + i) * 2, 3, 4.5); oval(g, x + 4, y + q + 2 - Math.sin(t / 9 + i) * 2, 3, 4.5); }
+  }
+  const open = b.aim || b.doing ? 1 : 0, puff = b.act === 'wind' && b.aim ? 1 + (45 - b.aim) / 45 * 0.28 : 1;
+  g.save(); g.translate(b.x, b.y); g.scale(dir, 1);
+  shape(g, '#ff4f3d', [[-0.2, -0.9], [-1.5, -1.1], [-1, -0.5], [-1.8, -0.1], [-1, 0.2], [-1.4, 0.9], [-0.2, 0.7]], r); // Mähne
+  line(g, gold, 3.4, [[-r * 0.2, -r * 0.7], [-r * 0.55, -r * 1.4], [-r * 0.3, -r * 1.75]]); line(g, gold, 3.4, [[r * 0.25, -r * 0.75], [r * 0.05, -r * 1.5], [r * 0.4, -r * 1.8]]);
+  g.save(); g.scale(puff, puff);
+  g.fillStyle = '#0a6b4c'; oval(g, 0, 2, r, r * 0.86);
+  if (open) { g.fillStyle = '#7a1024'; oval(g, r * 0.75, r * 0.32, r * 0.62, r * 0.42); g.fillStyle = b.act === 'bolt' ? '#ffe600' : '#ffffff'; oval(g, r * 0.85, r * 0.32, r * 0.3, r * 0.2); }
+  g.fillStyle = jade; oval(g, 0, 0, r, r * 0.86); oval(g, r * 0.8, r * (open ? 0 : 0.18), r * 0.6, r * 0.38); if (open) oval(g, r * 0.62, r * 0.68, r * 0.5, r * 0.18);
+  g.fillStyle = '#5fe3b8'; oval(g, -r * 0.2, -r * 0.5, r * 0.4, r * 0.16, -0.3); g.fillStyle = '#0a6b4c'; oval(g, r * 1.1, r * (open ? -0.1 : 0.06), 1.8, 1.4);
+  g.restore();
+  for (const s of [0, 1]) { const w = Math.sin(t / 10 + s * 2) * 4; g.strokeStyle = gold; g.lineWidth = 1.8; g.beginPath(); g.moveTo(r * 1.15, r * 0.25); g.quadraticCurveTo(r * 1.9, r * 0.3 + w, r * 1.6 - s * 5, r * 1.3 + w); g.stroke(); }
+  g.save(); g.scale(r / 9, r / 9); g.fillStyle = '#fff'; oval(g, -0.4, -2.6, 2.4, 2.7); oval(g, 4, -2.6, 2, 2.4); g.fillStyle = C.ink; oval(g, 0.3, -2.3, 1.2, 1.6); oval(g, 4.6, -2.3, 1, 1.4);
+  if (!b.held) { line(g, C.ink, 1.3, [[-3, -6.4], [1.4, -4.6]]); line(g, C.ink, 1.3, [[6.6, -6], [3.2, -4.6]]); } g.restore();
+  g.restore();
+}
+
+export function drawBoss(g, b, t, frost) {
+  const r = bossRadius(b), k = b.foam / FOAM_NEED, wob = frost ? 0 : Math.sin(t / 8) * 0.05;
+  // unsichtbar: nur Schaum und kurz vor einem Angriff ein Schimmer verraten es
+  const seen = b.gone ? (b.aim ? 0.4 : b.gone < 30 ? 1 - b.gone / 30 : 0) : b.act === 'vanish' ? (Math.floor(b.aim / 5) % 2 ? 0.35 : 0.9) : 1;
+  g.save(); g.globalAlpha = seen;
+  if (b.kind === 'dragon') dragon(g, b, t, frost);
+  else { g.translate(b.x, b.y); g.scale(1 + wob, 1 - wob); BODY[b.kind](g, b, r, t, frost); }
+  g.restore();
+  g.save(); g.translate(b.x, b.y); g.fillStyle = '#ffffffee';
+  for (let i = 0; i < Math.round(k * 16); i++) { const v = i * 2.4, q = r * (0.75 + (i % 3) * 0.14); oval(g, Math.cos(v) * q, Math.sin(v) * q, r * 0.17, r * 0.17); }
+  g.restore();
+  if (b.held) film(g, b.x, b.y, r + 9, t, b.held < 120, 5);
+  else if (seen > 0.8) { const y = b.y - r * (BOSSES[b.kind].attacks ? 1.75 : 1) - 12; g.fillStyle = C.ink; box(g, b.x - 18, y, 36, 5, 2.5); g.fillStyle = '#fff'; box(g, b.x - 17, y + 1, Math.max(3, 34 * k), 3, 1.5); }
+}
+
+/** Vorwarnungen und Wirkungen, über allen Figuren. */
+export function drawAttacks(g, game, t) {
+  for (const f of game.fogs) { // im Nebel sieht man nichts mehr
+    const k = Math.min(1, (FOG_LIFE - f.life) / 50), a = Math.min(1, f.life / 60), r = FOG_R * (0.25 + 0.75 * k);
+    g.save(); g.globalAlpha = a; g.fillStyle = '#cfd8ee';
+    for (let i = 0; i < 9; i++) { const v = i / 9 * TAU + t / 160; oval(g, f.x + Math.cos(v) * r * 0.62, f.y + Math.sin(v) * r * 0.5, r * 0.46, r * 0.42); }
+    g.fillStyle = '#e9eefb'; oval(g, f.x, f.y, r * 0.8, r * 0.66); g.fillStyle = '#ffffff'; for (let i = 0; i < 4; i++) oval(g, f.x + Math.cos(t / 90 + i * 1.6) * r * 0.42, f.y + Math.sin(t / 70 + i * 1.6) * r * 0.32, r * 0.24, r * 0.17);
+    g.restore();
+  }
+  for (const b of game.bosses) {
+    if (b.act === 'flames') for (const x of b.marks) { // Fallspuren
+      g.save(); g.globalAlpha = 0.45 + Math.sin(t / 3) * 0.25; g.setLineDash([7, 7]); g.lineDashOffset = -t; line(g, '#ff3b1f', 3, [[x, 0], [x, H - 16]]); g.restore();
+      g.fillStyle = '#ff3b1f'; oval(g, x, 12, 7, 7); g.fillStyle = '#ffe14d'; oval(g, x, 13, 4, 4);
+    }
+    if (b.act === 'bolt') {
+      const c = Math.cos(b.angle ?? 0), s = Math.sin(b.angle ?? 0), at = (q) => [b.x + c * q, b.y + s * q], set = b.aim <= LOCK;
+      if (b.aim) { g.save(); g.setLineDash(set ? [] : [4, 6]); line(g, set ? (Math.floor(t / 4) % 2 ? '#ff3b1f' : '#ffe600') : '#ffffffcc', set ? 2.6 : 1.8, [at(18), at(400)]); g.restore(); }
+      else { const pts = Array.from({ length: 26 }, (_, i) => { const [x, y] = at(16 + i * 15), z = i ? ((i + (t >> 1)) % 2 ? 6 : -6) : 0; return [x - s * z, y + c * z]; }); line(g, C.ink, 9, pts); line(g, '#ffe600', 6, pts); line(g, '#ffffff', 2.4, pts); }
+    }
+    if (b.act === 'wind') for (let i = 0; i < 12; i++) { // beim Luftholen zu ihm hin, dann von ihm weg
+      const q = ((i * 37 + t * (b.aim ? -2 : 6)) % 260 + 260) % 260, x = b.x + b.dir * (24 + q), y = b.y + ((i * 29) % (WIND_H * 2)) - WIND_H;
+      if (x > 10 && x < W - 10) line(g, '#ffffffcc', b.aim ? 1.6 : 2.8, [[x, y], [x + b.dir * (b.aim ? 10 : 24), y + Math.sin(i) * 2]]);
+    }
+    if (b.aim && b.act.startsWith('call')) for (let i = 0; i < 6; i++) { const v = i / 6 * TAU + t / 12, q = bossRadius(b) + 8 + b.aim * 0.5; g.fillStyle = '#7b35e8'; oval(g, b.x + Math.cos(v) * q, b.y + Math.sin(v) * q, 3, 3); }
+    if (b.aim && (b.act === 'fan' || b.act === 'pair')) { const r = bossRadius(b); g.strokeStyle = '#ffffffdd'; g.lineWidth = 2.4; g.beginPath(); g.arc(b.x, b.y, r + 4 + b.aim * 0.4, 0, TAU); g.stroke(); }
+    if (b.gone && !b.aim && b.t % 26 < 13) { g.fillStyle = '#ffffffaa'; const q = b.t % 26; oval(g, b.x - b.vx * q * 1.4 + 3, b.y - b.vy * q * 1.4, 2.4 - q * 0.14, 2.4 - q * 0.14); } // eine feine Spur
+  }
+}

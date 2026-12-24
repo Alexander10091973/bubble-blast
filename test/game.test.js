@@ -28,19 +28,19 @@ ROOMS[1] = { name: 'Übungsraum', look: [0, 'kettle'], map: [
 
 const run = (g, n, input = {}) => { const seen = []; for (let i = 0; i < n; i++) { step(g, { ...NO_INPUT, ...input }); seen.push(...g.events.map((e) => e.type)); } return seen; };
 /** Raum 2 (zwei Bodenlücken) mit einem Wesen, das nie ankommt: so endet der Raum nicht. */
-const empty = (room = 1) => { const g = newGame(5, { room }); g.enemies = [{ ...crumb(99, 60, 1), wait: 1e9 }]; g.boss = null; g.giftIn = g.specialIn = 1e9; Object.assign(g.player, { x: 160, y: 224 }); return g; };
+const empty = (room = 1) => { const g = newGame(5, { room }); g.enemies = [{ ...crumb(99, 60, 1), wait: 1e9 }]; g.bosses = []; g.giftIn = g.specialIn = 1e9; Object.assign(g.player, { x: 160, y: 224 }); return g; };
 const full = (id, x, y, n = 1) => { const b = bubble(id, x, y, 1); b.fly = 0; b.vx = 0; b.life = FULL_LIFE; b.since = 50; b.in = Array.from({ length: n }, (_, i) => crumb(id * 10 + i, x, 1)); return b; };
 const gift = (g, kind) => { g.gifts = [{ id: 7, kind, x: g.player.x, y: g.player.y, life: 9 }]; };
 const crumbs = (g, n, dist) => { g.enemies = Array.from({ length: n }, (_, i) => ({ ...crumb(50 + i, g.player.x + dist + i * 3, 1), y: g.player.y })); };
 const special = (g, kind) => { g.bubbles = [{ ...bubble(5, g.player.x, g.player.y - 52, 0), fly: 0, since: 50, kind }]; step(g, { ...NO_INPUT, jumpEdge: true }); return run(g, 30, { jump: true }); };
 
 test('Karten: Format stimmt, alle stehen auf festem Grund, Plattformen sind erreichbar', () => {
-  assert.equal(ROOMS.length, 20);
+  assert.equal(ROOMS.length, 50);
   for (const room of [...real, BONUS]) {
     assert.equal(room.map.length, ROWS, room.name);
     for (const r of room.map) { assert.equal(r.length, COLS, room.name); assert.match(r, /^#.*#$/); }
     assert.equal(find(room, 'T').length, 1, room.name);
-    for (const c of 'TKBSo') for (const { x, y } of find(room, c)) assert.notEqual(room.map[y / TILE][Math.floor(x / TILE)], ' ', `${room.name}: ${c} schwebt`);
+    for (const c of 'TKBSGPo') for (const { x, y } of find(room, c)) assert.notEqual(room.map[y / TILE][Math.floor(x / TILE)], ' ', `${room.name}: ${c} schwebt`);
   }
 });
 
@@ -273,15 +273,74 @@ test('Geheimraum nur, wenn Raum 5 ohne Herzverlust geschafft ist', () => {
 test('Der Klumpen: einschäumen, hineinspringen, dreimal', () => {
   const g = newGame(3, { room: 9 }), seen = [];
   for (let i = 0; i < 3; i++) {
-    for (let n = 0; n < 400 && !g.boss.held; n++) { g.bubbles.push({ ...bubble(900 + n, g.boss.x, g.boss.y, 0) }); seen.push(...run(g, 1)); }
-    assert.ok(g.boss.held);
-    Object.assign(g.player, { x: g.boss.x, y: g.boss.y + 8, ground: false, vy: 1 });
+    for (let n = 0; n < 400 && !g.bosses[0].held; n++) { g.bubbles.push({ ...bubble(900 + n, g.bosses[0].x, g.bosses[0].y, 0) }); seen.push(...run(g, 1)); }
+    assert.ok(g.bosses[0].held);
+    Object.assign(g.player, { x: g.bosses[0].x, y: g.bosses[0].y + 8, ground: false, vy: 1 });
     seen.push(...run(g, 2));
   }
   assert.equal(seen.filter((t) => t === 'bossPop').length, 3);
-  assert.equal(g.boss, null);
+  assert.equal(g.bosses.length, 0);
   run(g, 400);
   assert.equal(g.room, 10);
+});
+
+/** Bosskampf Schritt für Schritt; der Otter steht still und ist unverwundbar. */
+const watch = (room, n, look) => { const g = newGame(4, { room, god: true }); for (let i = 0; i < n; i++) { step(g, NO_INPUT); look(g, i); } return g; };
+
+test('Endgegner: nie zwei Angriffe zugleich, jeder kündigt sich an, höchstens drei Helfer', () => {
+  for (const room of [19, 29, 39, 49]) {
+    const acts = new Set(), before = new Map();
+    watch(room, 6000, (g) => {
+      const busy = g.bosses.filter((b) => b.aim || b.doing);
+      assert.ok(busy.length <= 1, `Raum ${room + 1}: zwei Angriffe zugleich`);
+      assert.ok(g.enemies.length <= 3, `Raum ${room + 1}: ${g.enemies.length} Helfer`);
+      for (const b of g.bosses) {
+        const last = before.get(b.kind) ?? {};
+        if (b.act && b.act !== last.act) assert.ok(b.aim >= 39, `${b.act} ohne Vorwarnung`);
+        if (b.act) acts.add(b.kind + b.act);
+        before.set(b.kind, { act: b.act });
+      }
+      if (g.time % 900 === 0) g.enemies = [];
+    });
+    assert.ok(acts.size >= { 19: 2, 29: 4, 39: 3, 49: 3 }[room], [...acts].join(' '));
+  }
+});
+
+test('Das Waschgespenst fliegt unsichtbar geradeaus', () => {
+  let last = null, straight = 0;
+  watch(39, 3000, ({ bosses: [b] }) => {
+    if (last && b.gone && last.gone && !b.aim && !last.aim && Math.sign(b.vy) === last.vy && b.y < 167 && b.y > 30) { assert.ok(Math.abs(Math.abs(b.y - last.y) - 0.55 * 0.9) < 1e-6); straight++; }
+    last = { gone: b.gone, aim: b.aim, y: b.y, vy: Math.sign(b.vy) };
+  });
+  assert.ok(straight > 100);
+});
+
+test('Drache: Atem schiebt ohne zu verletzen, der Blitz trifft nur auf der Linie', () => {
+  const attack = (act, more, place) => { const g = newGame(1, { room: 49 }), b = g.bosses[0]; Object.assign(b, { act, aim: 1, dir: 1, ...more }); Object.assign(g.player, { safe: 0, ...place(b) }); return g; };
+  const wind = attack('wind', {}, (b) => ({ x: b.x + 40, y: b.y + 20, ground: false }));
+  const x = wind.player.x; run(wind, 60);
+  assert.ok(wind.player.x > x + 30); assert.equal(wind.player.hearts, HEARTS);
+  for (const [off, hearts] of [[0, HEARTS - 1], [30, HEARTS]]) {
+    const g = attack('bolt', { angle: Math.PI / 2 }, (b) => ({ x: b.x + off, y: 224 }));
+    run(g, 12); assert.equal(g.player.hearts, hearts, `${off} neben der Linie`);
+  }
+});
+
+test('Zwillinge: Feuer einsammeln, drei Schüsse treffen viel stärker als Blasen', () => {
+  const g = newGame(2, { room: 29, god: true });
+  assert.equal(g.bosses.length, 2);
+  g.gifts = [{ id: 7, kind: 'fire', x: g.player.x, y: g.player.y, life: 9 }];
+  assert.ok(run(g, 1).includes('fires'));
+  assert.equal(g.player.fire, 3);
+  run(g, 90, { blow: true });
+  assert.equal(g.player.fire, 0);
+  assert.ok(g.bosses.reduce((s, b) => s + b.foam, 0) >= 8, 'mindestens zwei Schüsse treffen');
+  g.bosses[0].stage = 1; Object.assign(g.bosses[0], { held: 400 }); // einen besiegen: der andere kämpft weiter
+  Object.assign(g.player, { x: g.bosses[0].x, y: g.bosses[0].y + 8, ground: false }); run(g, 1);
+  assert.deepEqual([g.bosses.length, g.phase], [1, 'play']);
+  Object.assign(g.bosses[0], { stage: 1, held: 400 }); Object.assign(g.player, { x: g.bosses[0].x, y: g.bosses[0].y + 8, ground: false }); run(g, 1);
+  assert.equal(g.bosses.length, 0);
+  assert.ok(g.gifts.some((q) => q.kind === 'heart'), 'Extraherz als Belohnung');
 });
 
 test('Strömung trägt Blasen, Mauern halten gepustete Blasen auf', () => {
@@ -344,12 +403,12 @@ test('Die Herzen gelten für das ganze Spiel, im neuen Raum gibt es keine zurüc
   assert.deepEqual([g.room, g.player.hearts], [1, 1]);
 });
 
-test('Schirm trägt zwei Räume weiter, der Rohrkönig beendet das Spiel', () => {
+test('Schirm trägt zwei Räume weiter, der Drache beendet das Spiel', () => {
   let g = empty(4); gift(g, 'umbrella'); run(g, 90);
   assert.equal(g.room, 6); assert.equal(g.bonus, false);
-  g = newGame(3, { room: 19 });
-  assert.equal(g.boss.level, 2);
-  g.boss = null; g.enemies = []; run(g, 370);
+  g = newGame(3, { room: 49 });
+  assert.equal(g.bosses[0].kind, 'dragon');
+  g.bosses = []; g.enemies = []; run(g, 370);
   assert.equal(g.phase, 'won');
 });
 

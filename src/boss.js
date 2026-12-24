@@ -1,22 +1,135 @@
-// Der Klumpen: prallt durch den Raum und spuckt Krümel. Genug Blasen schäumen ihn ein,
-// dann steckt er kurz in einer Riesenblase und man kann hineinspringen. Dreimal, dann ist er weg.
+// Endgegner. Alle prallen durch den Raum, werden mit Blasen eingeschäumt und stecken dann kurz in einer Riesenblase, in die man springt.
+//
+// So bleiben die Kämpfe fair:
+// - Jeder Angriff kündigt sich sichtbar an (aim), dabei wird der Gegner langsam.
+// - Es läuft immer nur ein Angriff, auch bei den Zwillingen. Danach ist Pause (rest).
+// - Herbeigerufene Monster haben eine Obergrenze (MAX_HELPERS).
 import { TILE, W, H } from './level.js';
 
-export const FOAM_NEED = 14, BOSS_HELD = 420, SPIT_EVERY = 420;
-export const bossRadius = (b) => 15 + b.stage * 3;
-/** level 1: der Klumpen. level 2: der Rohrkönig, der auch noch Matsch spuckt. */
-export const newBoss = (level = 1) => ({ level, shoot: 200, x: W * 0.7, y: 60, vx: -0.7, vy: 0.55, stage: 3, foam: 0, held: 0, cool: 0, spit: 240, t: 0 });
+export const FOAM_NEED = 14, BOSS_HELD = 420, SPIT_EVERY = 420, MAX_HELPERS = 3, FOG_LIFE = 420, FOG_R = 48;
+/** Feuer zum Einsammeln: jedes gibt FIRE_SHOTS Schüsse, ein Treffer zählt so viel wie FIRE_HIT Blasen. */
+export const FIRE_EVERY = 600, FIRE_SHOTS = 3, FIRE_HIT = 4;
+
+/* r, grow: Radius bei Stufe 0 und Zuwachs je Stufe. attacks: Angriffe der Reihe nach, siehe ATTACKS. low: tiefer kommt er nicht,
+   am Boden ist man also vor Berührung sicher. */
+export const BOSSES = {
+  lump: { r: 15, grow: 3, stages: 3, speed: 1 },
+  king: { r: 15, grow: 3, stages: 3, speed: 0.85, attacks: ['fan', 'callOne'], pause: 200, low: 172 },
+  zisch: { r: 13, grow: 3, stages: 2, speed: 0.8, attacks: ['flames', 'callTwo'], pause: 240, low: 166 },
+  zasch: { r: 13, grow: 3, stages: 2, speed: 0.8, attacks: ['callOne', 'pair'], pause: 240, low: 166 },
+  ghost: { r: 15, grow: 2, stages: 3, speed: 0.9, attacks: ['vanish', 'pair', 'callOne'], pause: 130, low: 168 },
+  dragon: { r: 14, grow: 1, stages: 4, speed: 1, attacks: ['wind', 'bolt', 'fog', 'bolt'], pause: 125 },
+};
+const CAST = [['lump'], ['king'], ['zisch', 'zasch'], ['ghost'], ['dragon']];
+export const bossRadius = (b) => BOSSES[b.kind].r + b.stage * BOSSES[b.kind].grow;
+
+/** Die Gegner eines Bossraums; level ist die Welt. */
+export const newBosses = (level) => CAST[level - 1].map((kind, i) => {
+  const b = { kind, x: W * (i ? 0.3 : 0.7), y: 60, vx: i ? 0.7 : -0.7, vy: 0.55, stage: BOSSES[kind].stages, foam: 0, held: 0, cool: 0, spit: 240, t: 0, act: '', aim: 0, doing: 0, rest: 200, turn: 0, gone: 0 };
+  return kind === 'dragon' ? { ...b, ph: 0, ox: 0, oy: 0, ...onPath(0) } : b;
+});
+
+/* ---- Der Drache schlängelt auf einer festen Bahn, der Körper folgt dem Kopf ---- */
+const onPath = (ph) => ({ x: W / 2 + 108 * Math.sin(ph), y: 88 + 36 * Math.sin(2 * ph + 0.6) });
+export const SEGMENTS = 11;
+/** Trefferflächen [x, y, Radius], Kopf zuerst. */
+export function bossParts(b) {
+  const parts = [[b.x, b.y, bossRadius(b)]];
+  if (b.kind === 'dragon') for (let i = 1; i <= SEGMENTS; i++) {
+    const q = onPath(b.ph - i * 0.115);
+    parts.push([q.x + b.ox, q.y + b.oy + Math.sin(b.t / 14 - i * 0.8) * 3, 11 - i * 0.45]);
+  }
+  return parts;
+}
+export const facing = (b) => (b.kind === 'dragon' ? (b.act && (b.aim || b.doing) && b.dir ? b.dir : Math.cos(b.ph) >= 0 ? 1 : -1) : Math.sign(b.vx) || 1);
 
 export function stepBoss(b, frozen) {
   b.t++;
   if (b.cool) b.cool--;
-  if (b.held) { b.held--; b.y += (90 - b.y) * 0.01 + Math.sin(b.t / 20) * 0.15; if (!b.held) b.foam = FOAM_NEED / 2; return; }
+  if (b.held) {
+    b.held--;
+    if (b.kind === 'dragon') { b.ox += (W / 2 - b.x) * 0.012; b.oy += (108 - b.y) * 0.012; place(b); } // in Reichweite treiben
+    else b.y += (90 - b.y) * 0.01 + Math.sin(b.t / 20) * 0.15;
+    if (!b.held) b.foam = FOAM_NEED / 2;
+    return;
+  }
   if (frozen) return;
-  const r = bossRadius(b), v = 1 + (3 - b.stage) * 0.35;
+  const { stages, speed } = BOSSES[b.kind], still = b.act === 'bolt' ? 0 : 0.35;
+  const v = speed * (1 + (stages - b.stage) * (b.kind === 'dragon' ? 0.2 : 0.35)) * (b.aim || b.doing ? still : 1);
+  if (b.kind === 'dragon') { b.ph += 0.0105 * v; b.ox *= 0.985; b.oy *= 0.985; place(b); return; }
+  const r = bossRadius(b);
   b.x += b.vx * v; b.y += b.vy * v;
+  if (b.kind === 'ghost') { // sichtbar schlingert es, unsichtbar fliegt es schnurgerade weiter
+    if (b.gone) b.gone--; else b.y += Math.sin(b.t / 22) * 0.7;
+  }
   if (b.x < TILE + r) { b.x = TILE + r; b.vx = Math.abs(b.vx); }
   if (b.x > W - TILE - r) { b.x = W - TILE - r; b.vx = -Math.abs(b.vx); }
   if (b.y < r + 2) { b.y = r + 2; b.vy = Math.abs(b.vy); }
-  if (b.y > H - TILE - r) { b.y = H - TILE - r; b.vy = -Math.abs(b.vy); }
-  b.spit--; b.shoot--;
+  const low = BOSSES[b.kind].low ?? H - TILE - r;
+  if (b.y > low) { b.y = low; b.vy = -Math.abs(b.vy); }
+  b.spit--;
 }
+const place = (b) => { const q = onPath(b.ph); b.x = q.x + b.ox; b.y = q.y + b.oy; };
+
+/* ---- Angriffe ----
+ * aim: Vorwarnung in Schritten. begin: beim Ankündigen. fire: danach. time/during: hält an. can: nur dann möglich.
+ * do: { ball(x, y, vx, vy), flame(x), call(b, kinds), fog(b), hurt(x), emit(type, data) } */
+const at = (b, p, spread, v, api) => {
+  const a = Math.atan2(p.y - 10 - b.y, p.x - b.x), r = bossRadius(b);
+  for (const d of spread) api.ball(b.x + Math.cos(a + d) * r, b.y + Math.sin(a + d) * r, Math.cos(a + d) * v, Math.sin(a + d) * v);
+};
+const room = (g) => MAX_HELPERS - g.enemies.length;
+const far = (g, b) => Math.hypot(g.player.x - b.x, g.player.y - 10 - b.y) > 75; // nie aus nächster Nähe schießen
+const ATTACKS = {
+  // drei Flammen fallen neben und auf den Otter, die Spuren sieht man vorher
+  flames: { aim: 65, begin(b, g) { const x = Math.max(76, Math.min(W - 76, g.player.x)); b.marks = [x - 50, x, x + 50]; }, fire(b, g, api) { b.marks.forEach(api.flame); } },
+  fan: { aim: 50, can: far, fire(b, g, api) { at(b, g.player, [-0.4, 0, 0.4], 1.3, api); } },
+  pair: { aim: 50, can: far, fire(b, g, api) { at(b, g.player, [-0.22, 0.22], 1.3, api); } },
+  callOne: { aim: 45, can: (g) => room(g) >= 1, fire(b, g, api) { api.call(b, ['blot']); } },
+  callTwo: { aim: 45, can: (g) => room(g) >= 2, fire(b, g, api) { api.call(b, ['crumb', 'crumb']); } },
+  vanish: { aim: 45, can: (g, b) => !b.gone, fire(b, g, api) { b.gone = 200; b.rest = 70; api.emit('vanish', { x: b.x, y: b.y }); } },
+  // der Atem schiebt Otter und Blasen weg, tut aber nicht weh
+  wind: { aim: 45, begin(b, g) { b.dir = Math.sign(g.player.x - b.x) || 1; }, time: 75, during(b, g) {
+    const hit = (q, y) => (q.x - b.x) * b.dir > 0 && Math.abs(y - b.y) < WIND_H;
+    const p = g.player;
+    if (hit(p, p.y - 10)) p.vx += b.dir * 0.42;
+    for (const q of g.bubbles) if (hit(q, q.y)) q.vx += b.dir * 0.22;
+  }, fire(b, g, api) { api.emit('wind'); } },
+  fog: { aim: 40, can: (g) => g.fogs.length < 2, begin(b, g) { b.dir = Math.sign(g.player.x - b.x) || 1; }, fire(b, g, api) { api.fog(b); } },
+  // Blitz: erst folgt die Ziellinie, dann steht sie fest, dann schlägt er ein
+  bolt: { aim: 95, can: far, begin(b, g) { b.dir = Math.sign(g.player.x - b.x) || 1; }, aiming(b, g) {
+    if (b.aim > LOCK) b.angle = Math.atan2(g.player.y - 10 - b.y, g.player.x - b.x);
+  }, time: 14, fire(b, g, api) { api.emit('strike', { x: b.x, y: b.y }); }, during(b, g, api) {
+    const p = g.player, dx = p.x - b.x, dy = p.y - 10 - b.y, c = Math.cos(b.angle), s = Math.sin(b.angle);
+    if (dx * c + dy * s > 0 && Math.abs(dy * c - dx * s) < 9) api.hurt(b.x);
+  } },
+};
+export const WIND_H = 58, LOCK = 52;
+
+/** Einen Schritt lang drohen, angreifen oder verschnaufen. busy: ein anderer Gegner greift gerade an. */
+export function stepAttack(b, g, api, busy) {
+  const { attacks, pause, stages } = BOSSES[b.kind];
+  if (!attacks) return;
+  const now = ATTACKS[b.act];
+  if (b.doing > 0) { b.doing--; now.during?.(b, g, api); if (!b.doing) b.act = ''; return; }
+  if (b.aim > 0) {
+    now.aiming?.(b, g);
+    if (--b.aim > 0) return;
+    b.rest = pause - (stages - b.stage) * 20;
+    b.doing = now.time ?? 0;
+    now.fire(b, g, api);
+    for (const o of g.bosses) if (o !== b) o.rest = Math.max(o.rest, 110); // der Zwilling wartet, bis man ausgewichen ist
+    if (!b.doing) b.act = '';
+    return;
+  }
+  if (--b.rest > 0 || busy) return;
+  for (let i = 0; i < attacks.length; i++) {
+    const name = attacks[b.turn++ % attacks.length], a = ATTACKS[name];
+    if (a.can && !a.can(g, b)) continue;
+    b.act = name; b.aim = a.aim; a.begin?.(b, g);
+    api.emit('aim', { x: b.x, y: b.y });
+    return;
+  }
+}
+/** Eingeschäumt: der laufende Angriff fällt aus. */
+export const calm = (b) => { b.act = ''; b.aim = b.doing = b.gone = 0; b.rest = 150; };

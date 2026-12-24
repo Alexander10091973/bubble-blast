@@ -4,9 +4,9 @@ import { move, JUMP } from './physics.js';
 import { KINDS, make, stepEnemy, EW, EH } from './enemies.js';
 import { bubble, stepBubble, mingle, radius, MAX_EMPTY, MAX_STREAM, FULL_LIFE } from './bubbles.js';
 import { POWERS, GIFT_EVERY, GIFT_LIFE, nextPower } from './powers.js';
-import { newBoss, stepBoss, bossRadius, FOAM_NEED, BOSS_HELD, SPIT_EVERY } from './boss.js';
+import { FIRE_EVERY, FIRE_SHOTS, FIRE_HIT, BOSSES, newBosses, stepBoss, stepAttack, bossParts, bossRadius, calm, FOAM_NEED, FOG_LIFE, BOSS_HELD, SPIT_EVERY, MAX_HELPERS } from './boss.js';
 
-export const VERSION = 3; // Aufbau des Zustands; ältere Zwischenstände werden verworfen
+export const VERSION = 4; // Aufbau des Zustands; ältere Zwischenstände werden verworfen
 export const PW = 13, PH = 20, HEARTS = 3, MAX_HEARTS = 5;
 export const POINTS = [0, 100, 300, 700, 1500, 3000];
 export const SWEEP = 150, BOSS_POINTS = 2000, WORD_POINTS = 2000, RAIN_POINTS = 1000, RAIN = 12;
@@ -24,7 +24,7 @@ export function newGame(seed = 1, from = {}) {
   const g = {
     v: VERSION, seed: seed >>> 0 || 1, nextId: 1, tick: 0, phase: 'play', timer: 0,
     room: from.room ?? 0, bonus: false, god: !!from.god, score: from.score ?? 0, letters: from.letters ?? '', lives: from.lives ?? 0, best: 0, entry: null,
-    player: { x: 0, y: 0, vx: 0, vy: 0, dir: 1, ground: true, coyote: 0, buffer: 0, reload: 0, puff: 0, safe: 0, hearts: from.hearts ?? HEARTS, walk: 0 },
+    player: { x: 0, y: 0, vx: 0, vy: 0, dir: 1, ground: true, coyote: 0, buffer: 0, reload: 0, puff: 0, safe: 0, hearts: from.hearts ?? HEARTS, walk: 0, fire: 0 },
     powers: {}, bag: [], seen: [], lastPower: '', events: [],
   };
   enter(g);
@@ -49,9 +49,9 @@ const addScore = (g, n) => { g.score += n; };
 function enter(g) {
   const room = roomOf(g), p = g.player;
   useRoom(room);
-  Object.assign(g, { phase: 'play', timer: 0, time: 0, level: H + 10, hurt: false, giftIn: 300, specialIn: 200, rain: 0,
-    enemies: [], bubbles: [], items: [], gifts: [], shots: [], drops: [], flames: [], balls: [], skip: false, boss: room.boss ? newBoss(room.boss) : null });
-  Object.assign(p, find(room, 'T')[0], { vx: 0, vy: 0, dir: 1, ground: true, safe: 90 }); // die Herzen gelten für das ganze Spiel
+  Object.assign(g, { phase: 'play', timer: 0, time: 0, level: H + 10, hurt: false, giftIn: 300, fireIn: 200, specialIn: 200, rain: 0,
+    enemies: [], bubbles: [], items: [], gifts: [], shots: [], drops: [], flames: [], balls: [], fogs: [], skip: false, bosses: room.boss ? newBosses(room.boss) : [] });
+  Object.assign(p, find(room, 'T')[0], { vx: 0, vy: 0, dir: 1, ground: true, safe: 90, fire: 0 }); // die Herzen gelten für das ganze Spiel
   if (!g.bonus) g.entry = { room: g.room, score: g.score, letters: g.letters, lives: g.lives };
   for (const [kind, { letter }] of Object.entries(KINDS)) {
     for (const { x, y } of find(room, letter)) g.enemies.push({ ...make(kind, g.nextId++, x, x < W / 2 ? 1 : -1, ARRIVE), y });
@@ -78,7 +78,8 @@ export function step(g, input = NO_INPUT) {
   stepItems(g);
   stepGifts(g);
   stepSpecials(g);
-  if (g.boss) bossTurn(g);
+  stepFogs(g);
+  if (g.bosses.length) bossTurn(g);
   if (g.phase !== 'over') touchEnemies(g);
   if (g.phase !== 'over') stepWater(g);
   if (g.phase !== 'over') { lifeForPoints(g); progress(g); }
@@ -88,7 +89,7 @@ export function step(g, input = NO_INPUT) {
 function progress(g) {
   const room = roomOf(g);
   if (g.phase === 'play') {
-    const done = room.bonus ? !g.items.length || g.time >= BONUS_TIME : !g.boss && !g.enemies.length && !g.bubbles.some((b) => b.in.length);
+    const done = room.bonus ? !g.items.length || g.time >= BONUS_TIME : !g.bosses.length && !g.enemies.length && !g.bubbles.some((b) => b.in.length);
     if (!done) return;
     g.phase = 'clear'; g.timer = room.bonus ? 60 : g.rain || room.boss ? 360 : 200;
     emit(g, 'clear', { world: room.boss ? (g.room + 1) / PER_WORLD : 0 });
@@ -120,6 +121,13 @@ function stepPlayer(g, input) {
   if ((input.blow || input.blowEdge) && !p.reload) {
     p.reload = g.powers.stream && !g.powers.steam ? STREAM_RELOAD : RELOAD; p.puff = 11;
     ringing(g);
+    if (p.fire) { // eingesammeltes Feuer fliegt auf den nächsten Endgegner zu
+      p.fire--;
+      const b = nearestBoss(g), a = b ? Math.atan2(b.y - p.y + 11, b.x - p.x) : p.dir > 0 ? 0 : Math.PI;
+      g.shots.push({ id: g.nextId++, kind: 'fireball', x: p.x + Math.cos(a) * 8, y: p.y - 11, dir: Math.sign(Math.cos(a)) || 1, vx: Math.cos(a) * 3.6, vy: Math.sin(a) * 3.6, t: 0 });
+      emit(g, 'fireball');
+      return;
+    }
     if (g.powers.steam) {
       g.shots.push({ id: g.nextId++, kind: 'steam', x: p.x + p.dir * 8, y: p.y - 11, dir: p.dir, t: 0 });
       emit(g, 'steam');
@@ -263,11 +271,12 @@ function sweepNear(g, x, y, rx, ry) { for (const e of awake(g)) if (Math.abs(e.x
 
 function stepShots(g) {
   for (const s of g.shots) {
-    s.t++; s.x += s.dir * (s.kind === 'bolt' ? 5 : 4);
+    s.t++; s.x += s.vx ?? s.dir * (s.kind === 'bolt' ? 5 : 4); s.y += s.vy ?? 0;
     sweepNear(g, s.x, s.y, 13, 13);
-    if (hitsBoss(g, s.x, s.y, 6)) { foam(g, 3); s.x = -99; }
+    const b = touching(g, s.x, s.y, 6);
+    if (b) { foam(g, b, s.kind === 'fireball' ? FIRE_HIT : 3); s.x = -99; }
   }
-  g.shots = g.shots.filter((s) => s.x > TILE + 4 && s.x < W - TILE - 4);
+  g.shots = g.shots.filter((s) => s.x > TILE + 4 && s.x < W - TILE - 4 && s.y > 0 && s.y < H);
 }
 
 function stepDrops(g) {
@@ -280,7 +289,8 @@ function stepDrops(g) {
     if (d.hitWall) d.dir *= -1;
     if (d.y < y - 100) d.life = 0; // unten hinausgelaufen
     sweepNear(g, d.x, d.y - 4, 11, 12);
-    if (hitsBoss(g, d.x, d.y, 4)) { foam(g, 1); d.life = 0; }
+    const b = touching(g, d.x, d.y, 4);
+    if (b) { foam(g, b, 1); d.life = 0; }
     if (d.kind === 'fire' && d.ground) {
       d.life = 0;
       for (let i = -3; i <= 3; i++) {
@@ -326,25 +336,35 @@ function stepItems(g) {
   g.items = g.items.filter((it) => it.life > 0);
 }
 
+/** Ein zufälliger freier Platz auf einer Plattform, nicht direkt beim Otter. */
+function freeSpot(g) {
+  const p = g.player, spots = [];
+  for (let r = 4; r < ROWS; r++) for (let c = 2; c < COLS - 2; c++) {
+    const x = c * TILE + 8, y = r * TILE;
+    if (tileAt(c, r) !== ' ' && tileAt(c, r - 1) === ' ' && Math.abs(x - p.x) + Math.abs(y - p.y) > 60 && y < g.level) spots.push([x, y]);
+  }
+  return spots[Math.floor(rnd(g) * spots.length)];
+}
+function offer(g, kind) {
+  const spot = freeSpot(g);
+  if (!spot) return;
+  const [x, y] = spot;
+  g.gifts.push({ id: g.nextId++, kind: kind ?? nextPower(g, () => rnd(g)), x, y, life: GIFT_LIFE });
+  emit(g, 'gift', { x, y });
+}
+
 function stepGifts(g) {
   const p = g.player;
-  if (g.phase === 'play' && !g.bonus && --g.giftIn <= 0) {
-    g.giftIn = GIFT_EVERY;
-    const spots = [];
-    for (let r = 4; r < ROWS; r++) for (let c = 2; c < COLS - 2; c++) {
-      const x = c * TILE + 8, y = r * TILE;
-      if (tileAt(c, r) !== ' ' && tileAt(c, r - 1) === ' ' && Math.abs(x - p.x) + Math.abs(y - p.y) > 60 && y < g.level) spots.push([x, y]);
-    }
-    if (spots.length) {
-      const [x, y] = spots[Math.floor(rnd(g) * spots.length)], kind = nextPower(g, () => rnd(g));
-      g.gifts.push({ id: g.nextId++, kind, x, y, life: GIFT_LIFE });
-      emit(g, 'gift', { x, y });
-    }
+  if (g.phase === 'play' && !g.bonus && --g.giftIn <= 0) { g.giftIn = GIFT_EVERY; offer(g); }
+  if (g.bosses.some((b) => BOSSES[b.kind].attacks) && --g.fireIn <= 0) { // Feuer gegen Endgegner
+    g.fireIn = FIRE_EVERY;
+    if (!g.gifts.some((q) => q.kind === 'fire')) offer(g, 'fire');
   }
   for (const it of g.gifts) {
     it.life--;
     if (Math.abs(it.x - p.x) > 16 || Math.abs(it.y - p.y) > 20) continue;
     it.life = 0;
+    if (it.kind === 'fire') { p.fire = FIRE_SHOTS; emit(g, 'fires', { x: it.x, y: it.y - 8 }); continue; }
     usePower(g, it.kind);
     emit(g, 'power', { kind: it.kind, x: it.x, y: it.y - 8 });
   }
@@ -359,12 +379,12 @@ function usePower(g, kind) {
   if (kind === 'umbrella') { g.skip = true; g.phase = 'clear'; g.timer = 70; g.enemies = []; g.balls = []; g.bubbles = g.bubbles.filter((b) => !b.in.length); }
   if (kind === 'bomb') {
     for (const e of awake(g)) { g.enemies.splice(g.enemies.indexOf(e), 1); g.bubbles.push(wrap(g, e)); }
-    foam(g, 6);
+    for (const b of g.bosses) foam(g, b, 6);
   }
   if (kind === 'flood') for (let i = 0; i < 26; i++) g.drops.push(drop(g, 'water', TILE + 10 + ((i * 7) % 18) * 16, 8, i % 2 ? 1 : -1, i * 4));
   if (kind === 'storm') {
     for (const e of awake(g)) { emit(g, 'strike', { x: e.x, y: e.y - 6 }); sweep(g, e); }
-    if (g.boss) { emit(g, 'strike', { x: g.boss.x, y: g.boss.y }); foam(g, 6); }
+    for (const b of g.bosses) { emit(g, 'strike', { x: b.x, y: b.y }); foam(g, b, 6); }
   }
   if (kind === 'potion') {
     g.rain = RAIN;
@@ -375,10 +395,10 @@ function usePower(g, kind) {
 /* ---- Matschkugeln und fallende Flammen ---- */
 function shoot(g, e) {
   if (e.kind === 'ember') { // fällt durch Plattformen, Mauern und Blasen
-    g.balls.push({ id: g.nextId++, kind: 'flame', x: e.x, y: e.y - 4, vx: 0, vy: e.angry ? 2 : 1.5, life: 300 });
-    emit(g, 'flame', { x: e.x, y: e.y });
+    flame(g, e.x, e.y - 4, e.angry ? 2 : 1.5);
   } else ball(g, e.x + e.dir * 9, e.y - 9, e.dir * (e.angry ? 2.4 : 1.8), 0);
 }
+function flame(g, x, y, vy) { g.balls.push({ id: g.nextId++, kind: 'flame', x, y, vx: 0, vy, life: 300 }); emit(g, 'flame', { x, y }); }
 function ball(g, x, y, vx, vy) { g.balls.push({ id: g.nextId++, x, y, vx, vy, life: 300 }); emit(g, 'spit', { x, y }); }
 function stepBalls(g) {
   const p = g.player;
@@ -395,49 +415,70 @@ function stepBalls(g) {
 }
 
 /* ---- Endgegner ---- */
-const hitsBoss = (g, x, y, r) => g.boss && !g.boss.held && Math.hypot(g.boss.x - x, g.boss.y - y) < bossRadius(g.boss) + r;
-function foam(g, n) {
-  const b = g.boss;
-  if (!b || b.held) return;
+const nearestBoss = (g) => g.bosses.filter((b) => !b.held).sort((a, b) => Math.hypot(a.x - g.player.x, a.y - g.player.y) - Math.hypot(b.x - g.player.x, b.y - g.player.y))[0];
+const touching = (g, x, y, r) => g.bosses.find((b) => !b.held && bossParts(b).some(([bx, by, br]) => Math.hypot(bx - x, by - y) < br + r));
+function foam(g, b, n) {
+  if (b.held) return;
   b.foam += n;
   if (b.foam < FOAM_NEED) { emit(g, 'foam', { x: b.x, y: b.y }); return; }
   b.foam = FOAM_NEED; b.held = BOSS_HELD;
+  calm(b);
   emit(g, 'bossHeld', { x: b.x, y: b.y });
 }
+const spawn = (g, b, kinds) => {
+  kinds.forEach((kind, i) => g.enemies.push({ ...make(kind, g.nextId++, clampX(b.x + (kinds.length > 1 ? i * 2 - (kinds.length - 1) : 0) * 14), i ? 1 : -1), y: Math.max(20, b.y), vy: -2 }));
+  emit(g, 'spit', { x: b.x, y: b.y });
+};
+
 function bossTurn(g) {
-  const b = g.boss, p = g.player, r = bossRadius(b);
-  stepBoss(b, !!g.powers.frost);
-  for (const q of g.bubbles) {
-    if (!plain(q) || !hitsBoss(g, q.x, q.y, 6)) continue;
-    burst(g, q);
-    if (!b.cool) { b.cool = 7; foam(g, 1); }
+  const frozen = !!g.powers.frost, p = g.player;
+  const api = {
+    ball: (...q) => ball(g, ...q), flame: (x) => flame(g, x, 6, 1.7), call: (b, kinds) => spawn(g, b, kinds), emit: (type, data) => emit(g, type, data),
+    fog: (b) => { g.fogs.push({ id: g.nextId++, x: b.x, y: b.y, tx: clampX(p.x + b.dir * 20), ty: Math.max(60, p.y - 20), life: FOG_LIFE }); emit(g, 'fog', { x: b.x, y: b.y }); },
+    hurt: (x) => { if (!p.safe) wound(g, x); },
+  };
+  for (const b of g.bosses.slice()) {
+    stepBoss(b, frozen);
+    for (const q of g.bubbles) {
+      if (!plain(q) || touching(g, q.x, q.y, 6) !== b) continue;
+      burst(g, q);
+      if (!b.cool) { b.cool = 7; foam(g, b, 1); }
+    }
+    sweepDead(g);
+    if (!frozen && !b.held && g.phase === 'play') stepAttack(b, g, api, g.bosses.some((o) => o !== b && (o.aim || o.doing)));
+    if (b.spit <= 0 && !BOSSES[b.kind].attacks) { // der Klumpen spuckt nach und nach Monster aus
+      b.spit = SPIT_EVERY;
+      const kinds = ['crumb', 'blot', 'fluff', 'spitter'];
+      if (g.enemies.length < MAX_HELPERS) spawn(g, b, [kinds[Math.floor(rnd(g) * Math.min(4, 5 - b.stage))]]);
+    }
+    if (g.phase === 'over') return;
+    if (!b.held) {
+      const hit = bossParts(b).find(([x, y, r]) => Math.hypot(x - p.x, y - (p.y - PH / 2)) < r + 3);
+      if (hit && !p.safe) wound(g, hit[0]);
+    } else if (!p.ground && Math.hypot(b.x - p.x, b.y - (p.y - PH / 2)) <= bossRadius(b) + 9) popBoss(g, b);
   }
-  sweepDead(g);
-  if (b.spit <= 0) {
-    b.spit = SPIT_EVERY;
-    if (g.enemies.length < 3) { g.enemies.push(spat(g, b, ['crumb', 'blot', 'fluff', 'spitter'][Math.floor(rnd(g) * Math.min(4, b.level + 4 - b.stage))] ?? 'crumb', 0)); emit(g, 'spit', { x: b.x, y: b.y }); }
-  }
-  if (b.level > 1 && b.shoot <= 0 && !b.held) { // der Rohrkönig zielt mit drei Kugeln
-    b.shoot = 300;
-    const a = Math.atan2(p.y - 10 - b.y, p.x - b.x);
-    for (const d of [-0.35, 0, 0.35]) ball(g, b.x + Math.cos(a + d) * r, b.y + Math.sin(a + d) * r, Math.cos(a + d) * 1.6, Math.sin(a + d) * 1.6);
-  }
-  const near = Math.hypot(b.x - p.x, b.y - (p.y - PH / 2));
-  if (!b.held) { if (near < r + 3 && !p.safe) wound(g, b.x); return; }
-  if (near > r + 9 || p.ground) return;
+}
+
+function popBoss(g, b) {
+  const p = g.player, r = bossRadius(b);
   addScore(g, BOSS_POINTS);
   p.vy = -4; p.safe = Math.max(p.safe, 90);
   b.stage--; b.held = 0; b.foam = 0;
   emit(g, 'bossPop', { x: b.x, y: b.y, r, points: BOSS_POINTS, left: b.stage });
-  if (b.stage > 0) { for (let i = -1; i <= 1; i++) g.enemies.push(spat(g, b, i ? 'crumb' : 'blot', i)); return; }
+  if (b.stage > 0) { if (!BOSSES[b.kind].attacks) spawn(g, b, ['crumb', 'blot', 'crumb']); return; }
   for (let i = 0; i < 14; i++) g.items.push(anItem(g, b.x, b.y, (i - 6.5) * 0.45, -2 - rnd(g) * 2));
-  g.boss = null;
+  g.bosses.splice(g.bosses.indexOf(b), 1);
+  if (g.bosses.length) return; // der andere Zwilling kämpft weiter
   for (const e of awake(g)) sweep(g, e);
-  g.enemies = []; g.balls = [];
+  g.enemies = []; g.balls = []; g.fogs = []; g.gifts = g.gifts.filter((q) => q.kind !== 'fire'); p.fire = 0;
   for (const q of g.bubbles.filter((q) => q.in.length)) popFull(g, q);
   sweepDead(g);
+  if (g.room < ROOMS.length - 1) g.gifts.push({ id: g.nextId++, kind: 'heart', x: Math.max(40, Math.min(W - 40, b.x)), y: H - TILE, life: 900 }); // Belohnung für die nächste Welt
 }
-const spat = (g, b, kind, i) => ({ ...make(kind, g.nextId++, clampX(b.x + i * 14), i < 0 ? -1 : 1), y: b.y, vy: -2 });
+function stepFogs(g) {
+  for (const f of g.fogs) { f.life--; f.x += (f.tx - f.x) * 0.05; f.y += (f.ty - f.y) * 0.05; }
+  g.fogs = g.fogs.filter((f) => f.life > 0);
+}
 
 /* ---- Treffer ---- */
 function touchEnemies(g) {

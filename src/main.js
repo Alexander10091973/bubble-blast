@@ -6,6 +6,7 @@ import { KINDS, make } from './enemies.js';
 import { createInput } from './input.js';
 import { botInput } from './bot.js';
 import * as art from './art.js';
+import * as bossArt from './bossart.js';
 import * as audio from './audio.js';
 import { setMusic, tempo } from './music.js';
 import { keepGame, keptGame } from './save.js';
@@ -110,12 +111,13 @@ function draw() {
   for (const it of game.gifts) art.gift(ctx, it, t);
   for (const f of game.flames) art.drawFlame(ctx, f, t);
   for (const e of game.enemies) if (e.wait < 1e4) art.drawBeing(ctx, e, t, 0, !!game.powers.frost);
-  if (game.boss) art.drawBoss(ctx, game.boss, t, !!game.powers.frost);
+  for (const b of game.bosses) bossArt.drawBoss(ctx, b, t, !!game.powers.frost);
   for (const q of game.balls ?? []) art.drawBall(ctx, q, t);
   for (const d of game.drops) art.drawDrop(ctx, d);
-  art.otter(ctx, game.player, t);
+  art.otter(ctx, game.player, t); art.drawFires(ctx, game.player, t);
   for (const b of game.bubbles) art.drawBubble(ctx, b, t);
   for (const q of game.shots) art.drawShot(ctx, q, t);
+  bossArt.drawAttacks(ctx, game, t);
   art.drawWater(ctx, game.level, t);
   art.powerBar(ctx, game.powers, POWERS);
   if (mode !== 'title' && !game.bonus) art.wordBar(ctx, game.letters);
@@ -169,6 +171,8 @@ function react(ev) {
   if (ev.type === 'rainAll') { sparks.text(W / 2, 92, 'Alles gesammelt!', true); sparks.text(W / 2, 110, `${ev.points.toLocaleString('de-DE')} extra`, false); }
   if (ev.type === 'strike') for (let i = 0; i < 4; i++) sparks.burst(ev.x, ev.y - i * 14, 5, 3, ['#ffe600', '#ffffff']);
   if (ev.type === 'foam') sparks.burst(ev.x, ev.y, 6, 20, ['#ffffff', '#b9f1ff']);
+  if (ev.type === 'fires') { sparks.text(W / 2, 100, 'Feuer!', true); sparks.text(W / 2, 114, 'Pusten schießt auf den Endgegner', false); sparks.burst(ev.x, ev.y, 16, 8, ['#ff4a2e', '#ffd93b']); if (real) buzz(40); }
+  if (ev.type === 'vanish') sparks.burst(ev.x, ev.y, 18, 18, ['#ffffff', '#cfc4ff']);
   if (ev.type === 'bossHeld') { sparks.text(W / 2, 92, 'Eingeschäumt!', true, 90); sparks.text(W / 2, 110, 'Spring hinein!', false, 90); }
   if (ev.type === 'bossPop') { sparks.burst(ev.x, ev.y, 34, ev.r, ['#ff3b5c', '#ffd93b', '#4fd35f', '#35b6ff', '#ffffff']); sparks.text(ev.x, ev.y, ev.points.toLocaleString('de-DE'), true); if (real) buzz(150); }
   if (ev.type === 'clear') sparks.text(W / 2, 100, ev.world ? `Welt ${ev.world} geschafft!` : game.skip ? 'Hui!' : game.bonus ? 'Weiter geht es!' : 'Sauber!', true);
@@ -242,7 +246,7 @@ $('openDesign').onclick = () => {
     const s = newGame(1, { room: i });
     s.player.safe = 0;
     for (const e of s.enemies) art.drawBeing(g, { ...e, wait: 0 }, 9);
-    if (s.boss) art.drawBoss(g, s.boss, 9);
+    for (const q of s.bosses) bossArt.drawBoss(g, q, 9);
     art.otter(g, s.player, 9);
     name.textContent = `${i + 1} ${r.name}`;
     b.append(cv, name); b.onclick = () => test(i);
@@ -350,7 +354,7 @@ function advance() {
   if (game.events.some((e) => ['room', 'hurt', 'over', 'won'].includes(e.type))) autosave(); // ein verlorenes Herz lässt sich nicht durch Schließen zurückholen
   sparks.step();
   // die Musik zieht an, sobald jemand wütend ist, und noch mehr, wenn die Zeit drängt
-  if (mode === 'play') tempo(game.time > HURRY ? 1.4 : game.boss || game.enemies.some((e) => e.angry) ? 1.22 : 1);
+  if (mode === 'play') tempo(game.time > HURRY ? 1.4 : game.bosses.length || game.enemies.some((e) => e.angry) ? 1.22 : 1);
   if (dead && mode === 'play' && ++endWait > 50) finish();
 }
 function frame(now) {

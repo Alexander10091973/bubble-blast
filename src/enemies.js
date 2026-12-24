@@ -4,7 +4,7 @@ import { move, JUMP } from './physics.js';
 
 export const EW = 15, EH = 16, EMBER_AIM = 40;
 
-const being = (kind, id, x, dir, wait) => ({ id, kind, x, y: 6, vx: 0, vy: 0, dir, wait, angry: false, ground: false, t: 0, rest: 30, ...(KINDS[kind].armor && { armor: true }) });
+const being = (kind, id, x, dir, wait) => ({ id, kind, x, y: 6, vx: 0, vy: 0, dir, wait, angry: false, ground: false, t: 0, rest: kind === 'ember' ? 30 + (id * 37) % 100 : 30, ...(KINDS[kind].armor && { armor: true }) });
 export const make = (kind, id, x, dir, wait = 0) => being(kind, id, x, dir, wait);
 export const crumb = (...a) => make('crumb', ...a);
 

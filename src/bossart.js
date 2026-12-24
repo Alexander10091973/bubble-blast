@@ -73,13 +73,13 @@ function dragon(g, b, t, frost) {
 
 export function drawBoss(g, b, t, frost) {
   const r = bossRadius(b), k = b.foam / FOAM_NEED, wob = frost ? 0 : Math.sin(t / 8) * 0.05;
-  // unsichtbar: nur Schaum und kurz vor einem Angriff ein Schimmer verraten es
+  // unsichtbar: nur kurz vor einem Angriff verrät es ein Schimmer, auch der Schaum verschwindet mit
   const seen = b.gone ? (b.aim ? 0.4 : b.gone < 30 ? 1 - b.gone / 30 : 0) : b.act === 'vanish' ? (Math.floor(b.aim / 5) % 2 ? 0.35 : 0.9) : 1;
   g.save(); g.globalAlpha = seen;
   if (b.kind === 'dragon') dragon(g, b, t, frost);
   else { g.translate(b.x, b.y); g.scale(1 + wob, 1 - wob); BODY[b.kind](g, b, r, t, frost); }
   g.restore();
-  g.save(); g.translate(b.x, b.y); g.fillStyle = '#ffffffee';
+  g.save(); g.globalAlpha = seen; g.translate(b.x, b.y); g.fillStyle = '#ffffffee';
   for (let i = 0; i < Math.round(k * 16); i++) { const v = i * 2.4, q = r * (0.75 + (i % 3) * 0.14); oval(g, Math.cos(v) * q, Math.sin(v) * q, r * 0.17, r * 0.17); }
   g.restore();
   if (b.held) film(g, b.x, b.y, r + 9, t, b.held < 120, 5);

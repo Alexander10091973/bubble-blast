@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Bubble Blast</title>
+<meta name="claude:search" content="Bubble Blast, ein Blasen-Plattformspiel mit zwanzig bunten Räumen, zwei Endgegnern, Musik und einem Design-Modus zum Testen aller Räume. Ein Otter fängt Schmutzmonster in Seifenblasen, lässt gefüllte Blasen verschmelzen und zerplatzen, klettert auf leeren Blasen und sammelt Werkzeuge mit Superkräften. Bubble platformer, arcade game mit Touch-Steuerung, Tastatur und Gamepad.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#b51f66">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="stage" aria-label="Spielfeld"></canvas>
+<div id="touch" hidden>
+  <div id="stick"><i></i></div>
+  <div class="pad" id="padBlow"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="18" cy="22" r="11"/><circle cx="31" cy="11" r="5"/><path d="M11 21a7 7 0 0 1 5-6"/></svg><span>Pusten</span></div>
+  <div class="pad" id="padJump"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 32V9M10 18 20 8l10 10"/></svg><span>Springen</span></div>
+</div>
+<div id="hud" hidden>
+  <div id="hearts" role="img"></div>
+  <div id="score">0</div>
+  <div id="life" title="Nächstes Extraherz"></div>
+  <div id="round"></div>
+</div>
+<button id="pauseBtn" hidden aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+
+<div class="panel" id="title">
+  <div class="card">
+    <h1>Bubble Blast</h1>
+    <p class="note">20 Räume in zwei Welten</p>
+    <ol>
+      <li>Puste Monster in Blasen.</li>
+      <li>Schiebe volle Blasen zusammen, sie verschmelzen.</li>
+      <li>Spring hinein, bevor sie aufgehen. Je voller, desto mehr Punkte.</li>
+      <li>Leere Blasen sind Trampoline: Lande von oben darauf.</li>
+    </ol>
+    <p id="keys"></p>
+    <div class="row"><button id="start" class="main">Spielen</button><button id="openRooms">Räume</button><button id="openHelp">Hilfe</button><button id="openSet">Einstellungen</button><button id="openDesign">Design-Modus</button><button id="install" hidden>App installieren</button></div>
+  </div>
+</div>
+<div class="panel" id="pause" hidden>
+  <div class="card">
+    <h2>Pause</h2>
+    <div id="designBox" hidden>
+      <p>Design-Modus: Werkzeug antippen, um es sofort zu bekommen.</p>
+      <div id="getPower"></div>
+      <label><input type="checkbox" id="god2"> Unverwundbar</label>
+      <div class="row"><button id="prevRoom">Voriger Raum</button><button id="nextRoom">Nächster Raum</button></div>
+    </div>
+    <label>Größe der Knöpfe <input type="range" id="size" min="80" max="140" step="10"></label>
+    <label><input type="checkbox" id="auto"> Automatisch auf Blasen federn</label>
+    <label><input type="checkbox" id="swap"> Seiten tauschen (Linkshänder)</label>
+    <label><input type="checkbox" id="music"> Musik</label>
+    <label><input type="checkbox" id="sound"> Geräusche</label>
+    <label><input type="checkbox" id="vib"> Vibration, falls das Gerät sie kann</label>
+    <div class="row"><button id="resume" class="main">Weiter</button><button id="pauseHelp">Hilfe</button><button id="restart">Raum neu</button><button id="leave">Titelbild</button></div>
+  </div>
+</div>
+<div class="panel" id="end" hidden>
+  <div class="card">
+    <h2 id="endHead"></h2>
+    <p id="endText"></p>
+    <div class="row"><button id="again" class="main">Nochmal</button><button id="toTitle">Titelbild</button></div>
+  </div>
+</div>
+<div class="panel" id="rooms" hidden>
+  <div class="card">
+    <h2>Räume</h2>
+    <p>Wähle einen Raum, den du schon erreicht hast. Die Punkte beginnen dabei bei null.</p>
+    <div id="roomList"></div>
+    <div class="row"><button id="closeRooms" class="main">Zurück</button></div>
+  </div>
+</div>
+<div class="panel" id="design" hidden>
+  <div class="card">
+    <h2>Design-Modus</h2>
+    <p>Tippe auf einen Raum, um ihn zu testen. Fortschritt und Rekord bleiben unverändert. Im Pausenmenü wechselst du den Raum und holst dir jedes Werkzeug.</p>
+    <label><input type="checkbox" id="god"> Unverwundbar</label>
+    <div class="row"><button id="closeDesign" class="main">Zurück</button></div>
+    <div id="designList"></div>
+  </div>
+</div>
+<div class="panel" id="help" hidden>
+  <div class="card">
+    <h2>Auf Blasen klettern</h2>
+    <p>Lande von oben auf einer leeren Blase, dann federst du hoch. Hältst du Springen gedrückt, geht es höher.</p>
+    <p>So kommst du überall hinauf: Stell dich an eine Wand, spring und puste zur Wand. Du landest auf deiner eigenen Blase, federst hoch und pustest gleich die nächste.</p>
+    <h2>Gut zu wissen</h2>
+    <p>Blasen mit Tropfen, Blitz oder Flamme: Spring hinein, dann räumt das Element Monster weg.</p>
+    <p>Mehrere Monster auf einmal bringen einen Buchstaben. Das ganze Wort SAUBER gibt ein Extraherz.</p>
+    <p>Auch Punkte bringen Extraherzen: bei 3.000, 8.000 und 15.000, danach alle 10.000. Hast du schon fünf Herzen, wartet das nächste auf dich.</p>
+    <p>Weiße Pfeile zeigen die Luftströmung. Sie trägt alle Blasen mit, so sammeln sie sich an einer Stelle.</p>
+    <p>Nach 45 Sekunden werden alle Monster wütend, später steigt Schmutzwasser. Ein Treffer beruhigt sie wieder.</p>
+    <p>Schaffst du Raum 5 oder 15 ohne Treffer, öffnet sich ein Geheimraum.</p>
+    <h2>Werkzeuge</h2>
+    <p>Etwa alle 15 Sekunden erscheint eines. Räumst du mehrere Monster auf einmal weg, kommt es sofort.</p>
+    <ul id="powers"></ul>
+    <div class="row"><button id="closeHelp" class="main">Zurück</button></div>
+  </div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

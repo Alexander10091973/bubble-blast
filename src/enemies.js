@@ -1,0 +1,76 @@
+// Verhalten der Schmutzwesen. Ein neues Wesen braucht einen Eintrag in KINDS und ein Bild in art.js (BODY).
+import { TILE, W, H, tileAt } from './level.js';
+import { move, JUMP } from './physics.js';
+
+export const EW = 15, EH = 16;
+
+const being = (kind, id, x, dir, wait) => ({ id, kind, x, y: 6, vx: 0, vy: 0, dir, wait, angry: false, ground: false, t: 0, rest: 30 });
+export const make = (kind, id, x, dir, wait = 0) => being(kind, id, x, dir, wait);
+export const crumb = (...a) => make('crumb', ...a);
+
+export function platformAbove(x, y) {
+  const col = Math.floor(x / TILE), row = Math.round(y / TILE);
+  for (let r = row - 1; r >= row - 3; r--) if (r > 0 && tileAt(col, r) !== ' ') return true;
+  return false;
+}
+
+/* letter: Zeichen in den Raumkarten. step(e, player, rnd, above, spit): above = Spieler ist höher und erreichbar, spit(e) spuckt. */
+export const KINDS = {
+  crumb: { letter: 'K', step(e, player, rnd, above) { // läuft und springt gelegentlich hinauf
+    if (e.ground) {
+      if (above && rnd() < (e.angry ? 0.035 : 0.014)) e.vy = -JUMP;
+      else if (rnd() < 0.004) e.dir *= -1;
+    }
+    const speed = e.angry ? 1.05 : 0.6;
+    e.vx = e.dir * (e.ground || e.vy < 0 ? speed : speed * 0.6);
+    walk(e);
+  } },
+  blot: { letter: 'B', step(e, player, rnd, above) { // hockt, dann ein Satz in Richtung Spieler
+    if (e.ground) {
+      e.vx = 0;
+      if (--e.rest <= 0) {
+        if (rnd() < 0.75) e.dir = Math.sign(player.x - e.x) || e.dir;
+        e.vy = above && rnd() < 0.6 ? -JUMP : -2.6 - rnd() * 0.8;
+        e.vx = e.dir * (e.angry ? 1.5 : 1);
+        e.rest = (e.angry ? 14 : 40) + Math.floor(rnd() * 30);
+      }
+    }
+    walk(e);
+  } },
+  spitter: { letter: 'S', step(e, player, rnd, above, spit) { // bleibt stehen, holt Luft und spuckt Matsch
+    if (e.aim > 0) {
+      e.vx = 0;
+      if (--e.aim === 0) { spit(e); e.rest = (e.angry ? 80 : 150) + Math.floor(rnd() * 60); }
+    } else {
+      e.vx = e.dir * (e.angry ? 0.85 : 0.45);
+      if (e.ground && --e.rest <= 0 && Math.abs(player.y - e.y) < 24) { e.dir = Math.sign(player.x - e.x) || 1; e.aim = 34; }
+      else if (e.ground && above && rnd() < 0.008) e.vy = -JUMP;
+    }
+    walk(e);
+  } },
+  fluff: { letter: 'F', step(e) { // schwebt schräg durch den Raum und prallt überall ab
+    const v = e.angry ? 1.15 : 0.65, solid = (y) => tileAt(Math.floor(e.x / TILE), Math.floor(y / TILE)) !== ' ';
+    e.up ??= 1;
+    e.vx = e.dir * v; e.vy = -e.up * v * 0.8;
+    e.x += e.vx;
+    if (e.x < TILE + EW / 2) { e.x = TILE + EW / 2; e.dir = 1; }
+    const wall = Math.floor((e.x + e.dir * EW / 2) / TILE);
+    if (tileAt(wall, Math.floor((e.y - EH / 2) / TILE)) === '#') { e.dir *= -1; e.x += e.dir * v; }
+    if (e.x > W - TILE - EW / 2) { e.x = W - TILE - EW / 2; e.dir = -1; }
+    const edge = (y) => (e.up > 0 ? y - EH : y), y = e.y + e.vy;
+    if (y < EH + 6) e.up = -1;
+    else if (y > H - 4) e.up = 1;
+    else if (solid(edge(y)) && !solid(edge(e.y))) e.up *= -1;
+    else e.y = y;
+  } },
+};
+function walk(e) {
+  move(e, EW, EH);
+  if (e.hitWall) { e.dir *= -1; e.vx *= -1; }
+}
+
+export function stepEnemy(e, player, rnd, spit) {
+  if (e.wait > 0) { e.wait--; return; }
+  e.t++;
+  KINDS[e.kind].step(e, player, rnd, e.y - player.y > 20 && platformAbove(e.x, e.y), spit);
+}

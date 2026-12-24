@@ -1,0 +1,17 @@
+{
+  "name": "Bubble Blast",
+  "short_name": "Bubble Blast",
+  "description": "Buntes Blasen-Plattformspiel mit 20 Räumen für Handy, Tablet und PC.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#b51f66",
+  "theme_color": "#b51f66",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

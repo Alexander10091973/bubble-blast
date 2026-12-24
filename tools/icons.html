@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<!-- Zeichnet die App-Symbole aus der Spielgrafik. Über einen Webserver öffnen, Bilder mit Rechtsklick speichern. -->
+<meta charset="utf-8"><title>Symbole</title>
+<body style="background:#888">
+<script type="module">
+import * as art from '../src/art.js';
+import { TILE } from '../src/level.js';
+for (const [id, size, fill, scale] of [['icon-192', 192, 0.2, 1], ['icon-512', 512, 0.2, 1], ['maskable-512', 512, 0, 0.8], ['apple-touch-icon', 180, 0, 0.9]]) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.id = id; c.width = c.height = size;
+  g.beginPath(); g.roundRect(0, 0, size, size, size * fill); g.clip();
+  const sky = g.createLinearGradient(0, 0, 0, size); sky.addColorStop(0, '#ff5fa2'); sky.addColorStop(1, '#ffc93a'); g.fillStyle = sky; g.fillRect(0, 0, size, size);
+  g.translate(size / 2, size / 2); g.scale(size / 64 * scale, size / 64 * scale);
+  g.save(); g.scale(1.25, 1.25); art.otter(g, { x: 1.5, y: 14.5, vx: 0, vy: 0, dir: 1, ground: true, safe: 0, hearts: 3, walk: 0, puff: 0 }, 0); g.restore();
+  art.film(g, 0, 0, 27, 0, false, 1);
+  document.body.append(c);
+}
+document.title = 'fertig';
+</script>

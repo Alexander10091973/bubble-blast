@@ -1,0 +1,5 @@
+node_modules/
+_site/
+dist/
+*.keystore
+.DS_Store

@@ -1,0 +1,343 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { newGame, step, NO_INPUT, POINTS, HEARTS, MAX_HEARTS, HURRY, FLOOD, WORD, lifeAt, RAIN, RAIN_POINTS, ITEM_POINTS } from '../src/game.js';
+import { bubble, FULL_LIFE } from '../src/bubbles.js';
+import { crumb, make } from '../src/enemies.js';
+import { POWERS } from '../src/powers.js';
+import { ROOMS, BONUS, BONUS_AFTER, ROWS, COLS, H, TILE, find } from '../src/level.js';
+import { botInput } from '../src/bot.js';
+
+// Für die Regeltests ein fester Übungsraum an Stelle von Raum 2, damit neue Karten sie nicht stören.
+const real = [...ROOMS];
+ROOMS[1] = { name: 'Übungsraum', look: [0, 'kettle'], map: [
+    '#                  #',
+    '#                  #',
+    '#                  #',
+    '#                  #',
+    '#        K         #',
+    '#     ========     #',
+    '#                  #',
+    '#   K          K   #',
+    '# =====      ===== #',
+    '#                  #',
+    '#      K           #',
+    '#    ==========    #',
+    '#                  #',
+    '#        T         #',
+    '####    ####    ####'] };
+
+const run = (g, n, input = {}) => { const seen = []; for (let i = 0; i < n; i++) { step(g, { ...NO_INPUT, ...input }); seen.push(...g.events.map((e) => e.type)); } return seen; };
+/** Raum 2 (zwei Bodenlücken) mit einem Wesen, das nie ankommt: so endet der Raum nicht. */
+const empty = (room = 1) => { const g = newGame(5, { room }); g.enemies = [{ ...crumb(99, 60, 1), wait: 1e9 }]; g.boss = null; g.giftIn = g.specialIn = 1e9; Object.assign(g.player, { x: 160, y: 224 }); return g; };
+const full = (id, x, y, n = 1) => { const b = bubble(id, x, y, 1); b.fly = 0; b.vx = 0; b.life = FULL_LIFE; b.since = 50; b.in = Array.from({ length: n }, (_, i) => crumb(id * 10 + i, x, 1)); return b; };
+const gift = (g, kind) => { g.gifts = [{ id: 7, kind, x: g.player.x, y: g.player.y, life: 9 }]; };
+const crumbs = (g, n, dist) => { g.enemies = Array.from({ length: n }, (_, i) => ({ ...crumb(50 + i, g.player.x + dist + i * 3, 1), y: g.player.y })); };
+const special = (g, kind) => { g.bubbles = [{ ...bubble(5, g.player.x, g.player.y - 52, 0), fly: 0, since: 50, kind }]; step(g, { ...NO_INPUT, jumpEdge: true }); return run(g, 30, { jump: true }); };
+
+test('Karten: Format stimmt, alle stehen auf festem Grund, Plattformen sind erreichbar', () => {
+  assert.equal(ROOMS.length, 20);
+  for (const room of [...real, BONUS]) {
+    assert.equal(room.map.length, ROWS, room.name);
+    for (const r of room.map) { assert.equal(r.length, COLS, room.name); assert.match(r, /^#.*#$/); }
+    assert.equal(find(room, 'T').length, 1, room.name);
+    for (const c of 'TKBSo') for (const { x, y } of find(room, c)) assert.notEqual(room.map[y / TILE][Math.floor(x / TILE)], ' ', `${room.name}: ${c} schwebt`);
+  }
+});
+
+test('Sprung reicht auf die nächste Plattform', () => {
+  const g = empty();
+  step(g, { ...NO_INPUT, jump: true, jumpEdge: true });
+  run(g, 90, { jump: true });
+  assert.equal(g.player.y, 11 * 16);
+});
+
+test('Ein Sprung kurz vor der Landung zählt noch', () => {
+  const g = empty();
+  g.player.y -= 8; g.player.ground = false; g.player.vy = 2;
+  step(g, { ...NO_INPUT, jumpEdge: true });
+  assert.ok(run(g, 8).includes('jump'));
+});
+
+test('Durch die Lücke fällt man oben wieder hinein', () => {
+  const g = empty();
+  g.player.x = 5.5 * 16;
+  run(g, 60);
+  assert.ok(g.player.y < H);
+  run(g, 200);
+  assert.ok(g.player.ground);
+});
+
+test('Blase fängt einen Krümel, zu lange warten macht ihn wütend', () => {
+  const g = empty();
+  g.enemies = [{ ...crumb(98, g.player.x + 30, -1), y: g.player.y }];
+  assert.ok(run(g, 25, { blow: true }).includes('catch'));
+  assert.equal(g.enemies.length, 0);
+  assert.ok(run(g, FULL_LIFE + 5).includes('escape'));
+  assert.equal(g.enemies[0].angry, true);
+});
+
+test('Gefüllte Blasen verschmelzen, höchstens fünf Wesen passen hinein', () => {
+  const g = empty();
+  g.bubbles = [full(1, 150, 40, 2), full(2, 160, 40, 2), full(3, 170, 40, 3)];
+  run(g, 60);
+  assert.deepEqual(g.bubbles.map((b) => b.in.length).sort(), [3, 4]);
+});
+
+test('Volle Blase anspringen bringt Punkte, Gegenstände und einen Buchstaben', () => {
+  const g = empty();
+  g.bubbles = [full(1, g.player.x, g.player.y - 52, 3)];
+  step(g, { ...NO_INPUT, jump: true, jumpEdge: true });
+  const seen = run(g, 30, { jump: true });
+  assert.ok(seen.includes('pop'));
+  assert.ok(g.score >= POINTS[3]);
+  assert.ok(g.letters.length === 1 || g.bubbles.some((b) => b.letter));
+});
+
+test('Mit gehaltener Sprungtaste federt man auf leeren Blasen', () => {
+  const g = empty(), b = bubble(1, 128, 134, 1);
+  Object.assign(b, { fly: 0, vx: 0, since: 50 });
+  g.bubbles = [b]; Object.assign(g.player, { x: 128, y: 104, ground: false });
+  const seen = run(g, 40, { jump: true });
+  assert.ok(seen.includes('hop'));
+  assert.ok(!seen.includes('burst'));
+});
+
+test('An der Wand kann man mit eigenen Blasen beliebig hoch klettern', () => {
+  for (const held of [true, false]) { // gehaltene Taste oder automatisches Federn; Raum 7 verlangt es
+    const g = empty(6);
+    Object.assign(g.player, { x: 24, dir: -1 });
+    let top = g.player.y;
+    step(g, { ...NO_INPUT, jump: true, jumpEdge: true, blow: true });
+    for (let i = 0; i < 600; i++) { step(g, { ...NO_INPUT, blow: true, jump: held, auto: !held }); top = Math.min(top, g.player.y); }
+    assert.ok(top < 5 * 16, `Höhe ${top}, Taste gehalten: ${held}`);
+  }
+});
+
+test('Berührung kostet ein Herz, danach ist man kurz geschützt', () => {
+  const g = empty();
+  g.player.safe = 0;
+  g.enemies.push({ ...crumb(1, g.player.x, 1), y: g.player.y });
+  run(g, 30);
+  assert.equal(g.player.hearts, HEARTS - 1);
+});
+
+test('Wer trödelt, macht alle wütend; später steigt Schmutzwasser, ein Treffer beruhigt', () => {
+  const g = empty();
+  g.time = HURRY - 2; g.player.safe = 0;
+  assert.ok(run(g, 5).includes('hurry'));
+  assert.ok(g.enemies.every((e) => e.angry));
+  g.time = FLOOD;
+  assert.ok(run(g, 600).includes('hurt'));
+  assert.ok(g.enemies.every((e) => !e.angry), 'ein Treffer beruhigt alle');
+});
+
+test('Jeder Raum bringt neue Werkzeuge, zuerst die Schaumdüse', () => {
+  const seen = [];
+  for (let room = 0; room < 20; room++) {
+    const g = empty(room), kinds = [];
+    for (let i = 0; i < 18; i++) { g.giftIn = 1; g.gifts = []; step(g); kinds.push(g.gifts[0].kind); if (i) assert.notEqual(kinds[i], kinds[i - 1]); }
+    if (!room) assert.equal(kinds[0], 'stream');
+    for (const k of kinds) assert.ok(POWERS[k].from <= room + 1);
+    seen.push(...kinds);
+  }
+  assert.equal(new Set(seen).size, Object.keys(POWERS).length);
+});
+
+test('Schaumdüse pustet viel schneller und hört wieder auf', () => {
+  const g = empty(), blows = (n) => run(g, n, { blow: true }).filter((t) => t === 'blow').length;
+  const before = blows(120);
+  gift(g, 'stream');
+  assert.ok(blows(120) >= before * 3);
+  run(g, 720);
+  assert.ok(!g.powers.stream);
+});
+
+test('Schaumbombe fängt alle Wesen', () => {
+  const g = empty(); crumbs(g, 4, 60); gift(g, 'bomb'); step(g);
+  assert.equal(g.enemies.length, 0);
+  assert.equal(g.bubbles.reduce((n, b) => n + b.in.length, 0), 4);
+});
+
+test('Frostuhr hält Wesen an, Berühren räumt sie weg', () => {
+  const g = empty(); g.player.safe = 0; crumbs(g, 1, 40); gift(g, 'frost'); step(g);
+  const x = g.enemies[0].x;
+  run(g, 10); assert.equal(g.enemies[0].x, x);
+  run(g, 60, { right: true });
+  assert.equal(g.enemies.length, 0);
+  assert.equal(g.player.hearts, HEARTS);
+});
+
+test('Heißer Dampf fegt Wesen weg, statt Blasen zu pusten', () => {
+  const g = empty(); crumbs(g, 2, 24); gift(g, 'steam'); step(g);
+  run(g, 60, { blow: true });
+  assert.equal(g.enemies.length, 0);
+  assert.equal(g.bubbles.length, 0);
+});
+
+test('Magnet zieht volle Blasen von weit her zusammen', () => {
+  const g = empty(); gift(g, 'magnet');
+  g.bubbles = [full(1, 60, 60, 2), full(2, 250, 60, 2)];
+  run(g, 200);
+  assert.deepEqual(g.bubbles.map((b) => b.in.length), [4]);
+});
+
+test('Langes Rohr und Flinke Pfoten: weiter und schneller', () => {
+  const dist = (kind) => { const g = empty(); g.player.x = 90; g.player.y = 176; if (kind) gift(g, kind); step(g); step(g, { ...NO_INPUT, blow: true }); const b = g.bubbles[0], x0 = b.x; run(g, 38); const flown = b.x - x0; g.player.x = 170; g.player.y = 176; g.player.vx = 0; const s = g.player.x; run(g, 30, { right: true }); return [flown, g.player.x - s]; };
+  const plain = dist(), reach = dist('reach'), paws = dist('paws');
+  assert.ok(reach[0] > plain[0] * 1.4);
+  assert.ok(paws[1] > plain[1] * 1.3);
+});
+
+test('Wunderlaterne, Goldring, Extraherz und Gewitterlampe', () => {
+  let g = empty(); gift(g, 'lantern'); step(g);
+  assert.deepEqual(Object.keys(g.powers).sort(), ['paws', 'reach', 'stream']);
+  g = empty(); gift(g, 'ring'); step(g); step(g, { ...NO_INPUT, blow: true });
+  assert.equal(g.score, 10);
+  g = empty(); for (let i = 0; i < 5; i++) { gift(g, 'heart'); step(g); }
+  assert.equal(g.player.hearts, MAX_HEARTS);
+  g = empty(); crumbs(g, 3, 60); gift(g, 'storm'); step(g);
+  assert.equal(g.enemies.length, 0);
+});
+
+test('Wasserkanne spült Wesen von den Plattformen', () => {
+  const g = empty(); g.enemies = [120, 60, 250].map((x, i) => ({ ...crumb(60 + i, x, 1), y: i ? 176 : 128 }));
+  gift(g, 'flood');
+  assert.ok(run(g, 400).filter((t) => t === 'sweep').length >= 2);
+});
+
+test('Zaubertrank: alle Schätze sammeln gibt einen Bonus', () => {
+  const g = empty(); gift(g, 'potion'); step(g);
+  assert.equal(g.items.length, RAIN);
+  for (const it of g.items) Object.assign(it, { t: 50, x: g.player.x, y: g.player.y });
+  step(g);
+  assert.equal(g.score, RAIN * ITEM_POINTS + RAIN_POINTS);
+});
+
+test('Wasser-, Blitz- und Feuerblase räumen Wesen weg', () => {
+  for (const kind of ['water', 'spark', 'fire']) {
+    const g = empty(0); g.player.safe = 1e9;
+    g.enemies = kind === 'spark' ? [-60, 60].map((d, i) => ({ ...crumb(40 + i, 160 + d, 1), y: 190, wait: 0 })) : [130, 178, 190].map((x, i) => ({ ...crumb(41 + i, x, 1), y: 224 }));
+    if (kind === 'spark') { g.bubbles = []; g.enemies.forEach((e) => { e.y = 176; }); g.player.y = 176 + 48; }
+    const seen = special(g, kind);
+    assert.ok(seen.includes(kind), kind);
+    assert.ok([...seen, ...run(g, 200)].includes('sweep'), `${kind} trifft nicht`);
+  }
+});
+
+test('Das Wort SAUBER gibt ein Extraherz', () => {
+  const g = empty();
+  g.letters = WORD.slice(0, 5);
+  g.bubbles = [{ ...bubble(5, g.player.x, g.player.y - 8, 0), fly: 0, since: 50, letter: 'R' }];
+  assert.ok(run(g, 2).includes('word'));
+  assert.equal(g.player.hearts, HEARTS + 1);
+  assert.equal(g.letters, '');
+});
+
+test('Extraherzen nach Punkten, auch nach Neustart eines Raums nur einmal', () => {
+  assert.deepEqual([0, 1, 2, 3, 4].map(lifeAt), [3000, 8000, 15000, 25000, 35000]);
+  const g = empty();
+  g.score = 2999; step(g); assert.equal(g.player.hearts, HEARTS);
+  g.score = 3000; assert.ok(run(g, 3).includes('life')); assert.equal(g.player.hearts, HEARTS + 1);
+  run(g, 50); assert.equal(g.player.hearts, HEARTS + 1);
+  g.player.hearts = MAX_HEARTS; g.score = 8000;
+  assert.ok(!run(g, 5).includes('life'));
+  g.player.hearts--; assert.ok(run(g, 5).includes('life'));
+  assert.equal(g.lives, 2);
+  g.enemies = []; run(g, 210);
+  const again = newGame(1, g.entry); step(again);
+  assert.equal(again.score, 8000); assert.equal(again.lives, 2); assert.equal(again.player.hearts, HEARTS);
+});
+
+test('Geheimraum nur, wenn Raum 5 ohne Herzverlust geschafft ist', () => {
+  for (const hurt of [false, true]) {
+    const g = newGame(3, { room: BONUS_AFTER[0] });
+    g.enemies = []; g.hurt = hurt; run(g, 210);
+    assert.equal(g.bonus, !hurt);
+    assert.equal(g.room, hurt ? 5 : 4);
+    if (hurt) continue;
+    run(g, 1300);
+    assert.equal(g.bonus, false);
+    assert.equal(g.room, 5);
+  }
+});
+
+test('Der Klumpen: einschäumen, hineinspringen, dreimal', () => {
+  const g = newGame(3, { room: 9 }), seen = [];
+  for (let i = 0; i < 3; i++) {
+    for (let n = 0; n < 400 && !g.boss.held; n++) { g.bubbles.push({ ...bubble(900 + n, g.boss.x, g.boss.y, 0) }); seen.push(...run(g, 1)); }
+    assert.ok(g.boss.held);
+    Object.assign(g.player, { x: g.boss.x, y: g.boss.y + 8, ground: false, vy: 1 });
+    seen.push(...run(g, 2));
+  }
+  assert.equal(seen.filter((t) => t === 'bossPop').length, 3);
+  assert.equal(g.boss, null);
+  run(g, 400);
+  assert.equal(g.room, 10);
+});
+
+test('Strömung trägt Blasen, Mauern halten gepustete Blasen auf', () => {
+  let g = empty(2); // Umluft
+  g.bubbles = [full(1, 60, 40)]; run(g, 420);
+  assert.ok(g.bubbles[0].x > 180, `x = ${g.bubbles[0].x}`);
+  g = empty(3); // Tasse: von innen gegen die Wand pusten
+  Object.assign(g.player, { x: 180, y: 160 }); step(g, { ...NO_INPUT, blow: true });
+  let far = 0; for (let i = 0; i < 35; i++) { step(g); far = Math.max(far, g.bubbles[0].x); }
+  assert.ok(far < 13 * TILE);
+});
+
+test('Durch Mauern springt man von unten, seitlich halten sie auf', () => {
+  const g = empty(3);
+  Object.assign(g.player, { x: 150, y: 12 * TILE });
+  step(g, { ...NO_INPUT, jump: true, jumpEdge: true }); run(g, 80);
+  assert.equal(g.player.y, 10 * TILE); // steht in der Tasse
+  run(g, 200, { right: true });
+  assert.ok(g.player.x < 13 * TILE);
+});
+
+test('Spucker spuckt Matsch: er verletzt, Blasen fangen ihn ab, der Design-Modus schützt', () => {
+  const shoot = (god, block) => {
+    const g = empty(); g.player.safe = 0; g.god = god;
+    g.enemies.push({ ...make('spitter', 70, 185, -1), y: 224, rest: 1 }); g.player.x = 135;
+    for (let i = 0; i < 90 && g.player.hearts === HEARTS; i++) { if (block) g.bubbles = [{ ...bubble(5, 155, 214, 0), fly: 0, in: [] }]; g.enemies[1].x = 185; step(g); }
+    return g.player.hearts;
+  };
+  assert.equal(shoot(false, false), HEARTS - 1);
+  assert.equal(shoot(false, true), HEARTS);
+  assert.equal(shoot(true, false), HEARTS);
+});
+
+test('Schirm trägt zwei Räume weiter, der Rohrkönig beendet das Spiel', () => {
+  let g = empty(4); gift(g, 'umbrella'); run(g, 90);
+  assert.equal(g.room, 6); assert.equal(g.bonus, false);
+  g = newGame(3, { room: 19 });
+  assert.equal(g.boss.level, 2);
+  g.boss = null; g.enemies = []; run(g, 370);
+  assert.equal(g.phase, 'won');
+});
+
+test('Gleicher Startwert, gleiches Spiel; der Zustand ist reines JSON', () => {
+  let a = newGame(42, { room: 8 }), b = newGame(42, { room: 8 });
+  for (let i = 0; i < 1500; i++) {
+    step(a, botInput(a)); step(b, botInput(b));
+    if (i === 700) b = JSON.parse(JSON.stringify(b));
+  }
+  assert.deepEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)));
+});
+
+test('Der Bot schafft jeden Raum', () => {
+  ROOMS[1] = real[1];
+  const report = [];
+  for (let room = 0; room < ROOMS.length; room++) {
+    const times = [], hits = [];
+    for (let seed = 1; seed <= 3; seed++) {
+      const g = newGame(seed, { room });
+      g.player.hearts = 999;
+      let i = 0;
+      for (; i < 60 * (ROOMS[room].boss ? 900 : 400) && g.phase === 'play'; i++) step(g, botInput(g));
+      assert.notEqual(g.phase, 'play', `Raum ${room + 1}, Startwert ${seed}: nicht geschafft`);
+      times.push(Math.round(i / 60)); hits.push(999 - g.player.hearts);
+    }
+    report.push(`Raum ${room + 1}: Sekunden ${times.join(' ')}, Treffer ${hits.join(' ')}`);
+  }
+  console.log(report.join('\n'));
+});

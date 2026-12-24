@@ -1,0 +1,300 @@
+// Bildschirm, Menüs und Spieltakt.
+import { newGame, step, HURRY, lifeAt, W, H, HEARTS, NO_INPUT, VERSION } from './game.js';
+import { ROOMS, WORLDS, PER_WORLD, roomOf } from './level.js';
+import { POWERS } from './powers.js';
+import { createInput } from './input.js';
+import { botInput } from './bot.js';
+import * as art from './art.js';
+import * as audio from './audio.js';
+import { setMusic, tempo } from './music.js';
+
+const $ = (id) => document.getElementById(id);
+const stage = $('stage'), ctx = stage.getContext('2d', { alpha: false });
+const KEY = 'seifenwerk'; // alter Arbeitstitel; bleibt, damit gespeicherte Fortschritte erhalten sind
+const store = { size: 100, swap: false, sound: true, music: true, vib: true, auto: true, best: 0, tips: 0, open: 1, god: true };
+try { Object.assign(store, JSON.parse(localStorage.getItem(KEY)) ?? {}); } catch { /* kein Speicher: Startwerte */ }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* geht auch ohne */ } };
+
+const demo = () => { const g = newGame(Date.now(), { room: Math.floor(Math.random() * 9) }); g.player.hearts = 99; return g; };
+let game = demo(), mode = 'title', device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
+let view = { s: 1, x: 0, y: 0, dpr: 1 }, room = null, sparks = art.createSparks(), pads = null, back = 'title', endWait = 0, painted = null, slide = null; // slide: laufender Raumwechsel
+const CROP = 9; // so viel der Seitenwände bleibt unsichtbar, dafür ist auf dem Handy alles größer
+
+const input = createInput({
+  layer: $('touch'), stick: $('stick'), padJump: $('padJump'), padBlow: $('padBlow'),
+  onDevice(d) { if (d !== device) { device = d; layout(); } },
+  onPause() { if (mode === 'play') openPause(); else if (mode === 'pause') resume(); },
+});
+
+/* ---- Aufteilung: Spielfeld immer ganz sichtbar, Finger daneben oder darunter ---- */
+function layout() {
+  const w = innerWidth, h = innerHeight, touch = device === 'touch', k = store.size / 100;
+  const css = getComputedStyle(document.documentElement), inset = (v) => parseFloat(css.getPropertyValue(v)) || 0;
+  const probe = $('hud'); // sichere Ränder lassen sich nur über ein Element messen
+  probe.className = 'side';
+  const top = Math.max(0, parseFloat(getComputedStyle(probe).top) - 12 || inset('--t'));
+  const portrait = touch && h > w * 1.05;
+  let s, x, y;
+  if (portrait) {
+    const strip = 52 + top;
+    s = Math.min(w / (W - 2 * CROP), (h - strip - 190 * k) / H);
+    x = (w - W * s) / 2; y = strip;
+  } else {
+    s = Math.min(w / W, h / H);
+    const sides = (w - W * s) / 2 >= 100;
+    if (!sides) s = Math.min(w / W, (h - 54 - top) / H);
+    x = (w - W * s) / 2; y = sides ? (h - H * s) / 2 : 54 + top;
+  }
+  const side = !portrait && x >= 100;
+  probe.className = side ? 'side' : 'top';
+  const dpr = Math.min(devicePixelRatio || 1, 2.5);
+  stage.width = Math.round(w * dpr); stage.height = Math.round(h * dpr);
+  view = { s, x, y, dpr, w, h };
+
+  // Knöpfe: großer Sprungknopf außen, Pusten daneben (quer: darüber)
+  const flip = (v) => (store.swap ? w - v : v);
+  const under = y + H * s, mid = portrait ? Math.min(h - 70 * k, (under + h) / 2 + 6) : 0;
+  let jump, blow, st;
+  if (portrait) { jump = [w - 62 * k, mid]; blow = [w - 158 * k, mid + 14]; st = [78 * k, mid]; }
+  else {
+    const m = Math.max(58 * k, x / 2);
+    jump = [w - m, h - 74 * k]; blow = x > 175 * k ? [w - m - 6, h - 178 * k] : [w - m, h - 176 * k]; st = [m + 4, h - 92 * k];
+  }
+  const at = ([px, py], r) => ({ x: flip(px), y: py, r });
+  pads = { jump: at(jump, 46 * k), blow: at(blow, 38 * k), stick: at(st, 52 * k) };
+  document.documentElement.style.setProperty('--k', k);
+  for (const [id, p] of [['padJump', pads.jump], ['padBlow', pads.blow]]) { $(id).style.left = `${p.x}px`; $(id).style.top = `${p.y}px`; }
+  $('touch').hidden = !(touch && mode === 'play');
+  input.setPads(pads, store.swap);
+  $('keys').textContent = touch
+    ? 'Links ziehen zum Laufen, rechts springen und pusten.'
+    : 'Laufen: A/D oder Pfeile. Springen: W oder Pfeil hoch. Pusten: Leertaste oder Enter.';
+
+  paint();
+}
+
+/** Raumbild neu zeichnen, wenn sich Raum oder Größe ändert. */
+function paint() {
+  const px = view.s * view.dpr;
+  painted = roomOf(game);
+  document.documentElement.style.setProperty('--deep', art.lookOf(painted).side);
+  room = document.createElement('canvas');
+  room.width = Math.ceil(W * px); room.height = Math.ceil(H * px);
+  const g = room.getContext('2d', { alpha: false });
+  g.scale(px, px); art.paintRoom(g, painted);
+}
+
+function draw() {
+  const { s, x, y, dpr } = view, t = game.tick;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (roomOf(game) !== painted) paint();
+  ctx.fillStyle = art.lookOf(painted).side; ctx.fillRect(0, 0, stage.width, stage.height);
+  ctx.save();
+  ctx.setTransform(dpr * s, 0, 0, dpr * s, x * dpr, y * dpr);
+  ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+  if (slide) { // alter Raum wandert nach oben hinaus, der neue rückt nach, der Otter schwebt in einer Blase mit
+    const q = slide.t / SLIDE, k = q * q * (3 - 2 * q), p = game.player, x1 = slide.x + (p.x - slide.x) * k, y1 = slide.y + (p.y - slide.y) * k - Math.sin(q * Math.PI) * 30;
+    ctx.drawImage(slide.old, 0, -H * k, W, H);
+    ctx.drawImage(room, 0, H * (1 - k), W, H);
+    art.otter(ctx, { ...p, x: x1, y: y1, vy: 0, safe: 0, ground: false }, slide.t);
+    art.film(ctx, x1, y1 - 14, 23, slide.t, false, 1);
+    ctx.restore();
+    return;
+  }
+  ctx.drawImage(room, 0, 0, W, H);
+  for (const it of game.items) art.item(ctx, it, t);
+  for (const it of game.gifts) art.gift(ctx, it, t);
+  for (const f of game.flames) art.drawFlame(ctx, f, t);
+  for (const e of game.enemies) if (e.wait < 1e4) art.drawBeing(ctx, e, t, 0, !!game.powers.frost);
+  if (game.boss) art.drawBoss(ctx, game.boss, t, !!game.powers.frost);
+  for (const q of game.balls ?? []) art.drawBall(ctx, q, t);
+  for (const d of game.drops) art.drawDrop(ctx, d);
+  art.otter(ctx, game.player, t);
+  for (const b of game.bubbles) art.drawBubble(ctx, b, t);
+  for (const q of game.shots) art.drawShot(ctx, q, t);
+  art.drawWater(ctx, game.level, t);
+  art.powerBar(ctx, game.powers, POWERS);
+  if (mode !== 'title' && !game.bonus) art.wordBar(ctx, game.letters);
+  sparks.draw(ctx);
+  ctx.restore();
+}
+
+/* ---- Anzeige ---- */
+const HEART = (on) => `<svg viewBox="0 0 24 24"><path d="M12 21C5 15.500 2 12 2 8.200A5.200 5.200 0 0 1 12 6a5.200 5.200 0 0 1 10 2.200C22 12 19 15.500 12 21Z" fill="${on ? '#ff3d64' : '#2b164566'}" stroke="#fff6df" stroke-width="2"/></svg>`;
+let shown = '', design = false; // design: Räume testen, ohne Fortschritt und Rekord zu ändern
+function hud() {
+  const key = `${game.player.hearts}|${game.score}|${game.room}|${game.bonus}|${game.lives}|${design}`;
+  if (key === shown) return;
+  shown = key;
+  $('hearts').innerHTML = Array.from({ length: Math.max(HEARTS, game.player.hearts) }, (_, i) => HEART(i < game.player.hearts)).join('');
+  $('hearts').ariaLabel = `${game.player.hearts} Herzen`;
+  $('score').textContent = game.score.toLocaleString('de-DE');
+  $('life').innerHTML = `${HEART(true)}<span>bei ${lifeAt(game.lives ?? 0).toLocaleString('de-DE')}</span>`;
+  $('round').textContent = (design ? 'Test: ' : '') + (game.bonus ? 'Geheimraum' : `Raum ${game.room + 1}/${ROOMS.length}`);
+}
+
+const buzz = (ms) => { if (store.vib && device === 'touch') try { navigator.vibrate?.(ms); } catch { /* nicht erlaubt */ } };
+function react(ev) {
+  const real = mode === 'play';
+  if (real) audio.play(ev);
+  const shine = ['#ffffff', '#ff9be0', '#6fd8ff', '#fff27a'];
+  if (ev.type === 'burst') sparks.burst(ev.x, ev.y, 7, ev.r, shine);
+  if (ev.type === 'pop') {
+    sparks.burst(ev.x, ev.y, 10 + ev.n * 5, ev.r, [...shine, '#ffd766']);
+    sparks.text(ev.x, ev.y, ev.points.toLocaleString('de-DE'), ev.n > 1);
+    if (real) buzz(15 + ev.n * 12);
+  }
+  if (ev.type === 'merge') sparks.text(ev.x, ev.y - 22, `${ev.n} in einer Blase`, false);
+  if (ev.type === 'power') { sparks.text(W / 2, 100, `${POWERS[ev.kind].name}!`, true); sparks.text(W / 2, 114, POWERS[ev.kind].text, false); sparks.burst(ev.x, ev.y, 16, 8, ['#ffd766', '#fff3d9']); if (real) buzz(40); }
+  if (ev.type === 'sweep') { sparks.burst(ev.x, ev.y, 12, 6, [...shine, '#ffd766']); sparks.text(ev.x, ev.y - 8, `${ev.points}`, false); }
+  if (ev.type === 'hop' && real && store.tips < 3) { store.tips++; save(); sparks.text(ev.x, ev.y - 34, 'Springen halten: noch höher', false); }
+  if (ev.type === 'item') sparks.text(ev.x, ev.y - 6, `${ev.points}`, false);
+  if (ev.type === 'escape') sparks.burst(ev.x, ev.y, 12, 12, ['#ff6f59', '#ffffff']);
+  if (ev.type === 'hurt') { sparks.burst(ev.x, ev.y, 12, 6, ['#ff6f59', '#fff3d9']); if (real) buzz(80); }
+  if (ev.type === 'room') {
+    sparks = art.createSparks();
+    if (real) {
+      sparks.text(W / 2, 92, ev.bonus ? 'Geheimraum!' : `Raum ${ev.n}`, true, 130); sparks.text(W / 2, 110, ev.name, false, 130);
+      if (!design && !ev.bonus && ev.n > store.open) { store.open = ev.n; save(); }
+    }
+  }
+  if (ev.type === 'hurry') { sparks.text(W / 2, 92, 'Beeil dich!', true, 130); sparks.text(W / 2, 110, 'Alle sind jetzt wütend und schneller', false, 130); if (real) buzz(120); }
+  if (ev.type === 'letter') sparks.text(ev.x, ev.y - 12, ev.letter, true);
+  if (ev.type === 'word') { sparks.text(W / 2, 92, 'SAUBER!', true, 110); sparks.text(W / 2, 110, `Extraherz und ${ev.points.toLocaleString('de-DE')} Punkte`, false, 110); }
+  if (ev.type === 'life') { sparks.text(W / 2, 140, 'Extraherz!', true, 110); sparks.text(W / 2, 156, `für ${ev.points.toLocaleString('de-DE')} Punkte`, false, 110); sparks.burst(game.player.x, game.player.y - 14, 16, 10, ['#ff3d64', '#ffffff', '#ffd93b']); if (real) buzz(60); }
+  if (ev.type === 'rainAll') { sparks.text(W / 2, 92, 'Alles gesammelt!', true); sparks.text(W / 2, 110, `${ev.points.toLocaleString('de-DE')} extra`, false); }
+  if (ev.type === 'strike') for (let i = 0; i < 4; i++) sparks.burst(ev.x, ev.y - i * 14, 5, 3, ['#ffe600', '#ffffff']);
+  if (ev.type === 'foam') sparks.burst(ev.x, ev.y, 6, 20, ['#ffffff', '#b9f1ff']);
+  if (ev.type === 'bossHeld') { sparks.text(W / 2, 92, 'Eingeschäumt!', true, 90); sparks.text(W / 2, 110, 'Spring hinein!', false, 90); }
+  if (ev.type === 'bossPop') { sparks.burst(ev.x, ev.y, 34, ev.r, ['#ff3b5c', '#ffd93b', '#4fd35f', '#35b6ff', '#ffffff']); sparks.text(ev.x, ev.y, ev.points.toLocaleString('de-DE'), true); if (real) buzz(150); }
+  if (ev.type === 'clear') sparks.text(W / 2, 100, ev.world ? `Welt ${ev.world} geschafft!` : game.skip ? 'Hui!' : game.bonus ? 'Weiter geht es!' : 'Sauber!', true);
+}
+
+/* ---- Menüs ---- */
+function setMode(m) {
+  mode = m;
+  for (const id of ['title', 'pause', 'end', 'help', 'rooms', 'design']) $(id).hidden = id !== m;
+  $('hud').hidden = m === 'title'; $('pauseBtn').hidden = m !== 'play';
+  input.setActive(m === 'play');
+  document.activeElement?.blur?.();
+  setMusic(store.music && m === 'play');
+  $('start').textContent = store.open > 1 ? `Weiter mit Raum ${store.open}` : 'Spielen';
+  $('openRooms').hidden = store.open < 2;
+  layout();
+  shown = ''; hud();
+}
+/** from: { room, score, letters }; ohne Angabe im letzten erreichten Raum. */
+function start(from) {
+  audio.unlock(); sparks = art.createSparks();
+  slide = null; game = newGame(Date.now(), from ?? { room: store.open - 1 }); endWait = 0;
+  setMode('play');
+  game.events.forEach(react);
+}
+/** Design-Modus: beliebigen Raum testen. */
+function test(room) { design = true; start({ room, god: store.god }); }
+function openPause() { $('designBox').hidden = !design || mode === 'title'; back = mode; $('restart').hidden = $('leave').hidden = mode === 'title'; $('pause').querySelector('h2').textContent = mode === 'title' ? 'Einstellungen' : 'Pause'; $('resume').textContent = mode === 'title' ? 'Fertig' : 'Weiter'; setMode('pause'); }
+function resume() { audio.unlock(); setMode(back); }
+function finish() {
+  const won = game.phase === 'won', record = !design && game.score > store.best;
+  if (record) { store.best = game.score; save(); }
+  $('endHead').textContent = won ? 'Die Seifenfabrik ist sauber!' : 'Das war zu schmutzig';
+  $('endText').textContent = `${game.score.toLocaleString('de-DE')} Punkte. ` +
+    (record ? 'Das ist dein neuer Rekord. ' : `Dein Rekord: ${store.best.toLocaleString('de-DE')}. `) +
+    (game.best ? `Vollste Blase: ${game.best}.` : 'Tipp: Spring in die vollen Blasen.');
+  $('again').textContent = won ? 'Von vorn' : `Raum ${game.room + 1} nochmal`;
+  setMode('end');
+}
+$('start').onclick = () => { design = false; start(); };
+$('again').onclick = () => start(game.phase === 'won' ? { room: 0 } : { ...game.entry, god: game.god });
+$('restart').onclick = () => start({ ...game.entry, god: game.god });
+$('leave').onclick = () => { slide = null; game = demo(); setMode('title'); };
+$('openRooms').onclick = () => {
+  $('roomList').replaceChildren(...ROOMS.map((r, i) => { const b = document.createElement('button'); b.textContent = i + 1; b.title = r.name; b.disabled = i >= store.open; b.style.background = art.lookOf(r).plat[1]; b.onclick = () => { design = false; start({ room: i }); }; return b; }));
+  $('rooms').hidden = false;
+};
+$('openDesign').onclick = () => {
+  if (!$('designList').children.length) ROOMS.forEach((r, i) => { // Vorschaubilder mit allen Wesen
+    if (i % PER_WORLD === 0) { const h = document.createElement('h3'); h.textContent = `Welt ${i / PER_WORLD + 1}: ${WORLDS[i / PER_WORLD]}`; $('designList').append(h); }
+    const b = document.createElement('button'), cv = document.createElement('canvas'), g = cv.getContext('2d'), name = document.createElement('span');
+    cv.width = W; cv.height = H; art.paintRoom(g, r);
+    const s = newGame(1, { room: i });
+    s.player.safe = 0;
+    for (const e of s.enemies) art.drawBeing(g, { ...e, wait: 0 }, 9);
+    if (s.boss) art.drawBoss(g, s.boss, 9);
+    art.otter(g, s.player, 9);
+    name.textContent = `${i + 1} ${r.name}`;
+    b.append(cv, name); b.onclick = () => test(i);
+    $('designList').append(b);
+  });
+  $('design').hidden = false;
+};
+$('closeDesign').onclick = () => { $('design').hidden = true; };
+$('nextRoom').onclick = () => test((game.room + 1) % ROOMS.length);
+$('prevRoom').onclick = () => test((game.room + ROOMS.length - 1) % ROOMS.length);
+for (const id of ['god', 'god2']) { $(id).checked = store.god; $(id).onchange = () => { store.god = $(id).checked; $('god').checked = $('god2').checked = store.god; if (design) game.god = store.god; save(); }; }
+for (const [kind, p] of Object.entries(POWERS)) { // im Test jedes Werkzeug sofort holen
+  const b = document.createElement('button'), cv = document.createElement('canvas');
+  cv.width = cv.height = 88; const g = cv.getContext('2d'); g.scale(4, 4); art.badge(g, kind, 11, 10.6, 10);
+  b.title = b.ariaLabel = p.name; b.append(cv);
+  b.onclick = () => { game.gifts.push({ id: game.nextId++, kind, x: game.player.x, y: game.player.y, life: 60 }); resume(); };
+  $('getPower').append(b);
+}
+$('closeRooms').onclick = () => { $('rooms').hidden = true; };
+$('resume').onclick = resume; $('openSet').onclick = openPause; $('pauseBtn').onclick = openPause;
+for (const id of ['openHelp', 'pauseHelp']) $(id).onclick = () => { $('help').hidden = false; $('help').scrollTop = 0; };
+$('closeHelp').onclick = () => { $('help').hidden = true; };
+$('toTitle').onclick = () => { slide = null; game = demo(); setMode('title'); };
+for (const id of ['auto', 'swap', 'sound', 'music', 'vib']) { $(id).checked = store[id]; $(id).onchange = () => { store[id] = $(id).checked; audio.setSound(store.sound); save(); layout(); }; }
+$('size').value = store.size; $('size').oninput = () => { store.size = +$('size').value; save(); layout(); };
+audio.setSound(store.sound);
+for (const [kind, p] of Object.entries(POWERS)) { // Liste der Werkzeuge in der Hilfe
+  const li = document.createElement('li'), cv = document.createElement('canvas'), name = document.createElement('b'), g = cv.getContext('2d');
+  cv.width = cv.height = 88; g.scale(4, 4); art.badge(g, kind, 11, 10.6, 10);
+  name.textContent = p.name;
+  li.append(cv, name, ` ${p.text}${p.ticks ? `, ${p.ticks / 60} Sekunden` : ''}.`);
+  $('powers').append(li);
+}
+addEventListener('resize', layout);
+document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') openPause(); });
+
+/* ---- Takt: fest 60 Schritte pro Sekunde, egal wie schnell der Bildschirm ist ---- */
+const STEP = 1000 / 60, SLIDE = 70;
+let last = 0, rest = 0;
+function advance() {
+  const dead = game.phase === 'over' || game.phase === 'won';
+  if (dead && mode === 'title') game = demo();
+  if (slide) { if (++slide.t >= SLIDE) slide = null; input.read(); return; }
+  const { x, y } = game.player, before = painted;
+  step(game, mode === 'title' ? botInput(game) : dead ? NO_INPUT : { ...input.read(), auto: store.auto });
+  if (game.events.some((e) => e.type === 'room') && roomOf(game) !== before) slide = { t: 0, old: room, x, y };
+  game.events.forEach(react);
+  sparks.step();
+  // die Musik zieht an, sobald jemand wütend ist, und noch mehr, wenn die Zeit drängt
+  if (mode === 'play') tempo(game.time > HURRY ? 1.4 : game.boss || game.enemies.some((e) => e.angry) ? 1.22 : 1);
+  if (dead && mode === 'play' && ++endWait > 50) finish();
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  rest = Math.min(rest + (now - last), STEP * 5); last = now;
+  input.poll();
+  if (mode === 'play' || mode === 'title') while (rest >= STEP) { rest -= STEP; advance(); }
+  else rest = 0;
+  draw(); hud();
+}
+
+/* ---- Als App installieren und offline spielen; nur auf der eigenen Webseite möglich ---- */
+let offer = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); offer = e; $('install').hidden = false; });
+addEventListener('appinstalled', () => { $('install').hidden = true; });
+$('install').onclick = () => { offer?.prompt(); offer = null; $('install').hidden = true; };
+if (window.top === window && !window.claude) try { navigator.serviceWorker?.register('sw.js').catch(() => {}); } catch { /* dann eben nur online */ }
+
+// Beim Neuladen durch eine neue Version geht die laufende Partie pausiert weiter.
+const hot = window.claude?.hot;
+function boot(saved) {
+  if (saved?.running && saved.game?.v === VERSION) { game = saved.game; design = !!saved.design; back = 'play'; openPause(); back = 'play'; $('restart').hidden = $('leave').hidden = false; $('designBox').hidden = !design; $('pause').querySelector('h2').textContent = 'Pause'; $('resume').textContent = 'Weiter'; }
+  else setMode('title');
+  requestAnimationFrame((t) => { last = t; frame(t); });
+}
+hot?.snapshot?.(() => ({ game, design, running: mode === 'play' || (mode === 'pause' && back === 'play') }));
+if (hot?.ready) hot.ready(boot); else boot(hot?.data);

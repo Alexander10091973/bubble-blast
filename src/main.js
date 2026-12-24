@@ -7,6 +7,7 @@ import { botInput } from './bot.js';
 import * as art from './art.js';
 import * as audio from './audio.js';
 import { setMusic, tempo } from './music.js';
+import { platform, findUpdate, apkUrl } from './install.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage'), ctx = stage.getContext('2d', { alpha: false });
@@ -173,7 +174,7 @@ function react(ev) {
 /* ---- Menüs ---- */
 function setMode(m) {
   mode = m;
-  for (const id of ['title', 'pause', 'end', 'help', 'rooms', 'design']) $(id).hidden = id !== m;
+  for (const id of ['title', 'pause', 'end', 'help', 'rooms', 'design', 'apk']) $(id).hidden = id !== m;
   $('hud').hidden = m === 'title'; $('pauseBtn').hidden = m !== 'play';
   input.setActive(m === 'play');
   document.activeElement?.blur?.();
@@ -283,11 +284,37 @@ function frame(now) {
 }
 
 /* ---- Als App installieren und offline spielen; nur auf der eigenen Webseite möglich ---- */
+const where = platform({ hostname: location.hostname, ua: navigator.userAgent, touch: navigator.maxTouchPoints });
+const page = window.top === window && !window.claude; // eigene Webseite oder APK, nicht eingebettet
 let offer = null;
-addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); offer = e; $('install').hidden = false; });
-addEventListener('appinstalled', () => { $('install').hidden = true; });
-$('install').onclick = () => { offer?.prompt(); offer = null; $('install').hidden = true; };
-if (window.top === window && !window.claude) try { navigator.serviceWorker?.register('sw.js').catch(() => {}); } catch { /* dann eben nur online */ }
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); offer = e; $('install').hidden = $('pwa').hidden = false; });
+addEventListener('appinstalled', () => { $('pwa').hidden = true; if (where !== 'android') $('install').hidden = true; });
+const promptPwa = () => { offer?.prompt(); offer = null; $('pwa').hidden = true; };
+$('pwa').onclick = promptPwa;
+$('install').onclick = () => {
+  if (where) $('apk').hidden = false; // Android und App: erst die Anleitung zur APK
+  else { promptPwa(); $('install').hidden = true; }
+};
+$('closeApk').onclick = () => { $('apk').hidden = true; };
+$('getApk').href = apkUrl();
+if (page && where === 'android' && !matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) $('install').hidden = false;
+if (where === 'app') findUpdate().then((v) => {
+  if (!v) return;
+  $('install').textContent = $('apkHead').textContent = `Update auf ${v}`;
+  $('apkNote').textContent = 'Dein Fortschritt bleibt erhalten.';
+  $('getApk').href = apkUrl(v); $('install').hidden = false;
+});
+// Zurück-Taste der Android-App: true heißt erledigt, false schließt die App
+window.gameBack = () => {
+  const open = ['help', 'rooms', 'design', 'apk'].find((id) => !$(id).hidden);
+  if (open) $(open).hidden = true;
+  else if (mode === 'play') openPause();
+  else if (mode === 'pause') resume();
+  else if (mode === 'end') $('toTitle').onclick();
+  else return false;
+  return true;
+};
+if (page && where !== 'app') try { navigator.serviceWorker?.register('sw.js').catch(() => {}); } catch { /* dann eben nur online */ }
 
 // Beim Neuladen durch eine neue Version geht die laufende Partie pausiert weiter.
 const hot = window.claude?.hot;

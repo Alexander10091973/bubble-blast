@@ -3,15 +3,28 @@
 Buntes Blasen-Plattformspiel für Handy, Tablet und PC. Zwei Welten mit je zehn Räumen und Endgegner, dazu ein Design-Modus zum Testen aller Räume.
 
 - Spielen: https://alexander10091973.github.io/bubble-crush/
-- Installieren: auf Android im Titelbild **App installieren** oder im Browsermenü **Zum Startbildschirm**, auf dem iPhone in Safari **Teilen → Zum Home-Bildschirm**. Danach läuft es auch offline.
+- Installieren: auf Android im Titelbild **App installieren** (APK) oder im Browsermenü **Zum Startbildschirm**, auf dem iPhone in Safari **Teilen → Zum Home-Bildschirm**. Danach läuft es auch offline.
 - Starten am eigenen Rechner: `npm start`, dann http://localhost:8080
 - Tests: `npm test`, darunter ein Bot, der alle Runden spielt
 
 `game.js` Regeln · `bubbles.js` Blasen · `enemies.js` Monster · `boss.js` Endgegner · `physics.js` Bewegung · `level.js` Raumkarten ·
-`powers.js` Werkzeuge · `bot.js` Testspieler · `input.js` Touch, Tastatur, Gamepad · `art.js` Grafik · `audio.js` Geräusche · `music.js` Melodie · `main.js` Bildschirm und Menüs
+`powers.js` Werkzeuge · `bot.js` Testspieler · `input.js` Touch, Tastatur, Gamepad · `art.js` Grafik · `audio.js` Geräusche · `music.js` Melodie · `install.js` App und Updates · `main.js` Bildschirm und Menüs
 
 Grafik und Geräusche entstehen vollständig im Code. Die Schriften Lilita One und Nunito liegen in `fonts/` (SIL Open Font License).
 Die Symbole in `icons/` erzeugt `tools/icons.html` aus der Spielgrafik.
+
+## Android-APK bauen
+
+```
+ANDROID_HOME=/pfad/zum/sdk KEYSTORE=/pfad/zum/schluessel KEYSTORE_PASS=… android/build.sh
+```
+
+Braucht JDK 17+, `platforms;android-35` und `build-tools;35.0.0`. Das Ergebnis liegt in `dist/`, mit eigenem Schlüssel auch in
+`downloads/`, von dort lädt es die Webseite. Ohne `KEYSTORE` entsteht ein Testschlüssel. Updates lassen sich nur installieren, wenn immer
+derselbe Schlüssel benutzt wird. Er gehört nicht ins Repository.
+
+Für eine neue Version die Nummer in `package.json` und `src/install.js` erhöhen, die APK bauen und alles zusammen hochladen. Die App meldet
+das Update dann selbst.
 
 ## Veröffentlichen
 

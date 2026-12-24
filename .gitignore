@@ -3,3 +3,4 @@ _site/
 dist/
 *.keystore
 .DS_Store
+*.jks

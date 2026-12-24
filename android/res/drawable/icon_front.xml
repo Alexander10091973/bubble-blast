@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sichtbar sind nur die mittleren zwei Drittel, dort sitzt die ganze Blase. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/maskable" android:inset="8%" />

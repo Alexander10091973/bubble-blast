@@ -33,7 +33,7 @@ jobs:
       - name: Nur das Spiel veröffentlichen
         run: |
           mkdir _site
-          cp -r index.html style.css manifest.webmanifest sw.js src fonts icons _site/
+          cp -r index.html style.css manifest.webmanifest sw.js package.json src fonts icons downloads _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

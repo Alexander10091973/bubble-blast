@@ -228,6 +228,7 @@ function react(ev) {
   if (ev.type === 'chest') { sparks.text(W / 2, 122, 'Hol dir die Truhe!', false, 150); sparks.burst(ev.x, ev.y, 20, 12, ['#ffd93b', '#ffffff', '#ff9be0']); }
   if (ev.type === 'chestOpen') { sparks.text(W / 2, 92, 'Schatz!', true, 110); sparks.text(W / 2, 110, `${ev.points.toLocaleString('de-DE')} Punkte und eine Kraft`, false, 110); sparks.burst(ev.x, ev.y, 34, 12, ['#ffd93b', '#ff3d64', '#ffffff', '#35b6ff']); if (real) buzz(120); }
   if (ev.type === 'chain') { sparks.text(ev.x, ev.y - 20, `Kette ${ev.n}`, ev.n > 4); if (real) buzz(20 + ev.n * 6); }
+  if (ev.type === 'freed') { sparks.burst(ev.x, ev.y, 14, ev.r, ['#ff2f45', '#ffffff']); sparks.text(ev.x, ev.y - 22, 'Noch nicht dran!', false, 90); if (real) buzz(60); }
   if (ev.type === 'overflow') { sparks.text(ev.x, ev.y - 26, 'Übergelaufen!', false, 100); sparks.burst(ev.x, ev.y, 26, 14, ['#ffffff', '#b9f1ff', '#ffc4ec']); if (real) buzz(80); }
   if (ev.type === 'tubClean') sparks.text(W / 2, 128, `Sparsam gepustet: ${ev.points.toLocaleString('de-DE')} extra`, false, 150);
   if (ev.type === 'picked') sparks.text(W / 2, 128, `${KRAFT[ev.kind].name} aufgehoben`, false, 130);

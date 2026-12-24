@@ -204,10 +204,17 @@ test('Verhakte Blasen platzen zusammen, bloßes Berühren reicht nicht', () => {
   };
   assert.equal(row(empty(), 17).bubbles.length, 0);
   assert.equal(row(empty(), 25).bubbles.length, 3);
-  const g = empty(); // Farbaufgabe: die falsche Farbe bleibt verschont
+  const g = empty(); // Farbaufgabe: die falsche Farbe kommt frei und ist wütend
   g.order = { kinds: ['crumb', 'blot'], at: 0, left: [3, 1], failed: false };
   row(g, 17, [null, 'blot', null]);
-  assert.ok(!g.order.failed); assert.ok(g.bubbles.some((b) => b.in[0]?.kind === 'blot'));
+  assert.ok(!g.order.failed); assert.equal(g.bubbles.length, 0);
+  assert.ok(g.enemies.find((e) => e.kind === 'blot').angry); assert.equal(g.player.hearts, HEARTS);
+  const m = empty(); // gemischte Blase: nur, wer dran ist, wird geräumt
+  m.order = { kinds: ['crumb', 'blot'], at: 0, left: [4, 1], failed: false };
+  m.bubbles = [full(1, m.player.x, m.player.y - 40), { ...full(2, m.player.x + 17, m.player.y - 40, 2), in: [make('blot', 80, 0, 1), crumb(81, 0, 1)], life: 400 }];
+  m.bubbles[0].in = Array.from({ length: 4 }, (_, i) => crumb(70 + i, 0, 1)); // zu voll zum Verschmelzen
+  run(m, 30, { jumpEdge: true });
+  assert.ok(!m.order.failed); assert.deepEqual(m.enemies.filter((e) => !e.wait).map((e) => e.kind), ['blot']);
 });
 
 test('Waschzuber: zu viele Blasen locken höchstens drei Monster ohne Punkte an, Sparen gibt einen Bonus', () => {

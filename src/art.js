@@ -266,6 +266,11 @@ export function drawBeing(g, e, t, panic = 0, ice = false) {
   if (ice) t = 0;
   g.save(); g.translate(e.x + (panic ? Math.sin(t * 0.9 + e.id) * panic : 0), e.y - (e.wait > 0 && e.wait < 1e4 ? e.wait * 3.4 : 0));
   g.scale(e.dir * SIZE, SIZE);
+  if (e.angry && e.keep) { // behält seine Farbe, die Wut zeigt ein roter Zackenkranz
+    g.fillStyle = '#ff2f45'; g.beginPath();
+    for (let i = 0; i < 24; i++) { const q = i % 2 ? 11 : 15.5 + Math.sin(t / 4 + i * 2) * 1.6, a = i / 24 * TAU; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, -8 + Math.sin(a) * q); }
+    g.closePath(); g.fill();
+  }
   BODY[e.kind](g, e, t);
   if (ice) { g.fillStyle = '#c9f3ff99'; box(g, -9.5, -17, 19, 17.5, 4); line(g, '#ffffff', 1.2, [[-6, -10], [-2, -14]]); line(g, '#ffffff', 1.2, [[-6, -6], [-4, -8]]); }
   g.restore();

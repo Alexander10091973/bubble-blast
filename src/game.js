@@ -186,22 +186,40 @@ const ringing = (g) => { if (g.powers.ring) addScore(g, 10); };
 
 /* ---- Blasen ---- */
 function burst(g, b) { b.dead = true; emit(g, 'burst', { x: b.x, y: b.y, r: radius(b) }); }
+/** Farbaufgabe: die Art, die gerade dran ist, sonst null. */
+const turnOf = ({ order: o }) => (o && !o.failed ? o.kinds[o.at] ?? null : null);
 /** Kettenreaktion: Vom Otter zerplatzt, reißt eine Blase alle mit, die mit ihr verhakt sind, Glied für Glied. */
 function chain(g, b) {
-  const o = g.order, turn = o && !o.failed ? o.kinds[o.at] : null;
-  // Buchstaben sammelt man selbst; bei einer Farbaufgabe bleibt verschont, was die Reihenfolge brechen würde
-  const joins = (q) => !q.dead && !q.fuse && !q.letter && (!q.fly || q === b) && (!turn || (!q.kind && q.in.every((e) => e.kind === turn)));
+  // Buchstaben sammelt man selbst; Wasser, Blitz und Feuer würden bei einer Farbaufgabe wahllos aufräumen
+  const joins = (q) => !q.dead && !q.fuse && !q.letter && (!q.fly || q === b) && !(q.kind && turnOf(g));
   const all = linked(b, g.bubbles.filter(joins));
   for (const [q, depth] of all) q.fuse = depth * FUSE;
   if (all.length >= 2) emit(g, 'chain', { x: b.x, y: b.y, n: all.length + 1 });
 }
 function detonate(g, b) {
+  const turn = turnOf(g), wrong = turn ? b.in.filter((e) => e.kind !== turn) : [];
+  if (wrong.length) { // noch nicht dran: nicht besiegt, sondern frei und wütend
+    const p = g.player;
+    setFree(g, b, wrong);
+    if (Math.hypot(b.x - p.x, b.y - p.y) < 60) p.safe = Math.max(p.safe, 60); // Zeit zum Ausweichen
+    emit(g, 'freed', { x: b.x, y: b.y, r: radius(b) });
+    b.in = b.in.filter((e) => e.kind === turn);
+    if (!b.in.length) { b.dead = true; return; }
+  }
   if (b.in.length) popFull(g, b);
   else if (b.kind) popSpecial(g, b);
   else { addScore(g, LINK_POINTS); burst(g, b); }
 }
 const sweepDead = (g) => { g.bubbles = g.bubbles.filter((b) => !b.dead); };
 const wrap = (g, e) => ({ ...bubble(g.nextId++, clampX(e.x), Math.max(20, e.y - 7), 0), fly: 0, life: FULL_LIFE, in: [e] });
+
+/** Wesen aus einer Blase sind wieder frei und wütend. */
+function setFree(g, b, list) {
+  list.forEach((e, i) => {
+    Object.assign(e, { x: clampX(b.x + (i - (list.length - 1) / 2) * 5), y: b.y + 6, vx: 0, vy: -1.5, dir: i % 2 ? -1 : 1, angry: true });
+    g.enemies.push(e);
+  });
+}
 
 function stepBubbles(g) {
   for (const b of g.bubbles) {
@@ -223,10 +241,7 @@ function stepBubbles(g) {
     }
     if (b.life > 0) continue;
     if (!b.in.length) { burst(g, b); continue; }
-    b.in.forEach((e, i) => { // zu lange gewartet: alle wieder frei und wütend
-      Object.assign(e, { x: clampX(b.x + (i - (b.in.length - 1) / 2) * 5), y: b.y + 6, vx: 0, vy: -1.5, dir: i % 2 ? -1 : 1, angry: true });
-      g.enemies.push(e);
-    });
+    setFree(g, b, b.in); // zu lange gewartet
     b.dead = true;
     emit(g, 'escape', { x: b.x, y: b.y });
   }

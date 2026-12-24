@@ -4,7 +4,7 @@ export const POWERS = {
   stream: { name: 'Schaumdüse', text: 'Ein rasend schneller Blasenstrom', ticks: 720, from: 1 },
   bomb: { name: 'Schaumbombe', text: 'Steckt alle Wesen auf einmal in Blasen', ticks: 0, from: 1 },
   paws: { name: 'Flinke Pfoten', text: 'Schneller laufen, höher springen', ticks: 1200, from: 1 },
-  reach: { name: 'Langes Rohr', text: 'Blasen fliegen weiter und schneller', ticks: 1200, from: 2 },
+  reach: { name: 'Große Reichweite', text: 'Blasen fliegen weiter und schneller', ticks: 1200, from: 2 },
   frost: { name: 'Frostuhr', text: 'Alle Wesen frieren ein, Berühren räumt sie weg', ticks: 360, from: 2 },
   heart: { name: 'Extraherz', text: 'Ein Herz mehr, höchstens fünf', ticks: 0, from: 2 },
   magnet: { name: 'Magnet', text: 'Volle Blasen ziehen sich von überall an', ticks: 720, from: 3 },
@@ -14,7 +14,7 @@ export const POWERS = {
   ring: { name: 'Goldring', text: 'Punkte für jeden Sprung und jede Blase', ticks: 1200, from: 5 },
   storm: { name: 'Gewitterlampe', text: 'Ein Blitz trifft jedes freie Wesen', ticks: 0, from: 6 },
   potion: { name: 'Zaubertrank', text: 'Es regnet Schätze, sammle alle für 1.000 extra', ticks: 0, from: 7 },
-  lantern: { name: 'Wunderlaterne', text: 'Schaumdüse, Langes Rohr und Flinke Pfoten zugleich', ticks: 0, from: 8 },
+  lantern: { name: 'Wunderlaterne', text: 'Schaumdüse, Große Reichweite und Flinke Pfoten zugleich', ticks: 0, from: 8 },
 };
 export const GIFT_EVERY = 900, GIFT_LIFE = 720;
 

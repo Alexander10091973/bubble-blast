@@ -190,7 +190,7 @@ test('Magnet zieht volle Blasen von weit her zusammen', () => {
   assert.deepEqual(g.bubbles.map((b) => b.in.length), [4]);
 });
 
-test('Langes Rohr und Flinke Pfoten: weiter und schneller', () => {
+test('Große Reichweite und Flinke Pfoten: weiter und schneller', () => {
   const dist = (kind) => { const g = empty(); g.player.x = 90; g.player.y = 176; if (kind) gift(g, kind); step(g); step(g, { ...NO_INPUT, blow: true }); const b = g.bubbles[0], x0 = b.x; run(g, 38); const flown = b.x - x0; g.player.x = 170; g.player.y = 176; g.player.vx = 0; const s = g.player.x; run(g, 30, { right: true }); return [flown, g.player.x - s]; };
   const plain = dist(), reach = dist('reach'), paws = dist('paws');
   assert.ok(reach[0] > plain[0] * 1.4);

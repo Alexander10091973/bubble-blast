@@ -17,7 +17,7 @@ function canClimb(x, y) {
 
 export function botInput(g) {
   useRoom(roomOf(g));
-  const p = g.player, out = { left: false, right: false, jump: false, blow: false, jumpEdge: false, blowEdge: false, auto: true };
+  const p = g.player, out = { left: false, right: false, jump: !g.player.ground, blow: false, jumpEdge: false, blowEdge: false, auto: false };
   const go = (d) => { if (d > 0) out.right = true; else if (d < 0) out.left = true; };
   const near = (list, dy) => list.reduce((best, q) => {
     const d = Math.abs(q.x - p.x) + 1.6 * Math.abs(q.y + dy - p.y);
@@ -47,7 +47,6 @@ export function botInput(g) {
   const goal = (boss?.held && { ...boss, in: true }) || gift || boss || (free.length || full.length ? null : word) || near(urgent.length || !free.length ? (full.length ? full : g.items) : free, 0);
   if (!goal) return out;
   const dx = goal.x - p.x, up = p.y - goal.y;
-  out.jump = !p.ground;
   if (goal.in && Math.abs(dx) < 14 && up < 72 && up > 0) { if (p.ground && g.tick % 6 === 0) out.jumpEdge = out.jump = true; go(Math.abs(dx) > 3 ? dx : 0); return out; }
   if (!p.ground) { go(Math.abs(dx) > 4 ? dx : 0); return out; }
   if (up > 20) { // hinauf: zur nächsten Stelle mit Plattform darüber

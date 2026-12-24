@@ -102,13 +102,22 @@ test('Mit gehaltener Sprungtaste federt man auf leeren Blasen', () => {
   assert.ok(!seen.includes('burst'));
 });
 
+test('Wer alles loslässt, hört auf zu federn', () => {
+  const g = empty(), b = bubble(1, 128, 134, 1);
+  Object.assign(b, { fly: 0, vx: 0, since: 50 });
+  g.bubbles = [b]; Object.assign(g.player, { x: 128, y: 104, ground: false });
+  const seen = run(g, 90);
+  assert.ok(!seen.includes('hop') && seen.includes('burst'));
+  assert.ok(g.player.ground);
+});
+
 test('An der Wand kann man mit eigenen Blasen beliebig hoch klettern', () => {
-  for (const held of [true, false]) { // gehaltene Taste oder automatisches Federn; Raum 7 verlangt es
+  for (const held of [true, false]) { // mit beiden Knöpfen oder nur mit Pusten; Raum 7 verlangt es
     const g = empty(6);
     Object.assign(g.player, { x: 24, dir: -1 });
     let top = g.player.y;
     step(g, { ...NO_INPUT, jump: true, jumpEdge: true, blow: true });
-    for (let i = 0; i < 600; i++) { step(g, { ...NO_INPUT, blow: true, jump: held, auto: !held }); top = Math.min(top, g.player.y); }
+    for (let i = 0; i < 600; i++) { step(g, { ...NO_INPUT, blow: true, jump: held }); top = Math.min(top, g.player.y); }
     assert.ok(top < 5 * 16, `Höhe ${top}, Taste gehalten: ${held}`);
   }
 });

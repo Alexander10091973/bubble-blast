@@ -12,7 +12,7 @@ import { platform, findUpdate, apkUrl } from './install.js';
 const $ = (id) => document.getElementById(id);
 const stage = $('stage'), ctx = stage.getContext('2d', { alpha: false });
 const KEY = 'seifenwerk'; // alter Arbeitstitel; bleibt, damit gespeicherte Fortschritte erhalten sind
-const store = { size: 100, swap: false, sound: true, music: true, vib: true, auto: true, best: 0, tips: 0, open: 1, god: true };
+const store = { size: 100, swap: false, sound: true, music: true, vib: true, spring: false, best: 0, tips: 0, open: 1, god: true };
 try { Object.assign(store, JSON.parse(localStorage.getItem(KEY)) ?? {}); } catch { /* kein Speicher: Startwerte */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* geht auch ohne */ } };
 
@@ -148,7 +148,7 @@ function react(ev) {
   if (ev.type === 'merge') sparks.text(ev.x, ev.y - 22, `${ev.n} in einer Blase`, false);
   if (ev.type === 'power') { sparks.text(W / 2, 100, `${POWERS[ev.kind].name}!`, true); sparks.text(W / 2, 114, POWERS[ev.kind].text, false); sparks.burst(ev.x, ev.y, 16, 8, ['#ffd766', '#fff3d9']); if (real) buzz(40); }
   if (ev.type === 'sweep') { sparks.burst(ev.x, ev.y, 12, 6, [...shine, '#ffd766']); sparks.text(ev.x, ev.y - 8, `${ev.points}`, false); }
-  if (ev.type === 'hop' && real && store.tips < 3) { store.tips++; save(); sparks.text(ev.x, ev.y - 34, 'Springen halten: noch höher', false); }
+  if (ev.type === 'hop' && real && store.tips < 3) { store.tips++; save(); sparks.text(ev.x, ev.y - 34, 'Springen halten: weiter hüpfen', false); }
   if (ev.type === 'item') sparks.text(ev.x, ev.y - 6, `${ev.points}`, false);
   if (ev.type === 'escape') sparks.burst(ev.x, ev.y, 12, 12, ['#ff6f59', '#ffffff']);
   if (ev.type === 'hurt') { sparks.burst(ev.x, ev.y, 12, 6, ['#ff6f59', '#fff3d9']); if (real) buzz(80); }
@@ -245,7 +245,7 @@ $('resume').onclick = resume; $('openSet').onclick = openPause; $('pauseBtn').on
 for (const id of ['openHelp', 'pauseHelp']) $(id).onclick = () => { $('help').hidden = false; $('help').scrollTop = 0; };
 $('closeHelp').onclick = () => { $('help').hidden = true; };
 $('toTitle').onclick = () => { slide = null; game = demo(); setMode('title'); };
-for (const id of ['auto', 'swap', 'sound', 'music', 'vib']) { $(id).checked = store[id]; $(id).onchange = () => { store[id] = $(id).checked; audio.setSound(store.sound); save(); layout(); }; }
+for (const id of ['spring', 'swap', 'sound', 'music', 'vib']) { $(id).checked = store[id]; $(id).onchange = () => { store[id] = $(id).checked; audio.setSound(store.sound); save(); layout(); }; }
 $('size').value = store.size; $('size').oninput = () => { store.size = +$('size').value; save(); layout(); };
 audio.setSound(store.sound);
 for (const [kind, p] of Object.entries(POWERS)) { // Liste der Werkzeuge in der Hilfe
@@ -266,7 +266,7 @@ function advance() {
   if (dead && mode === 'title') game = demo();
   if (slide) { if (++slide.t >= SLIDE) slide = null; input.read(); return; }
   const { x, y } = game.player, before = painted;
-  step(game, mode === 'title' ? botInput(game) : dead ? NO_INPUT : { ...input.read(), auto: store.auto });
+  step(game, mode === 'title' ? botInput(game) : dead ? NO_INPUT : { ...input.read(), auto: store.spring });
   if (game.events.some((e) => e.type === 'room') && roomOf(game) !== before) slide = { t: 0, old: room, x, y };
   game.events.forEach(react);
   sparks.step();

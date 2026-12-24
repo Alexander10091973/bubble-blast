@@ -35,7 +35,7 @@
       <li>Puste Monster in Blasen.</li>
       <li>Schiebe volle Blasen zusammen, sie verschmelzen.</li>
       <li>Spring hinein, bevor sie aufgehen. Je voller, desto mehr Punkte.</li>
-      <li>Leere Blasen sind Trampoline: Lande von oben darauf.</li>
+      <li>Leere Blasen sind Trampoline: Halte Springen gedrückt.</li>
     </ol>
     <p id="keys"></p>
     <div class="row"><button id="start" class="main">Spielen</button><button id="openRooms">Räume</button><button id="openHelp">Hilfe</button><button id="openSet">Einstellungen</button><button id="openDesign">Design-Modus</button><button id="install" hidden>App installieren</button></div>
@@ -51,7 +51,7 @@
       <div class="row"><button id="prevRoom">Voriger Raum</button><button id="nextRoom">Nächster Raum</button></div>
     </div>
     <label>Größe der Knöpfe <input type="range" id="size" min="80" max="140" step="10"></label>
-    <label><input type="checkbox" id="auto"> Automatisch auf Blasen federn</label>
+    <label><input type="checkbox" id="spring"> Immer weiter auf Blasen hüpfen, auch ohne Knopf</label>
     <label><input type="checkbox" id="swap"> Seiten tauschen (Linkshänder)</label>
     <label><input type="checkbox" id="music"> Musik</label>
     <label><input type="checkbox" id="sound"> Geräusche</label>
@@ -98,8 +98,8 @@
 <div class="panel" id="help" hidden>
   <div class="card">
     <h2>Auf Blasen klettern</h2>
-    <p>Lande von oben auf einer leeren Blase, dann federst du hoch. Hältst du Springen gedrückt, geht es höher.</p>
-    <p>So kommst du überall hinauf: Stell dich an eine Wand, spring und puste zur Wand. Du landest auf deiner eigenen Blase, federst hoch und pustest gleich die nächste.</p>
+    <p>Lande von oben auf einer leeren Blase, während du Springen oder Pusten gedrückt hältst, dann federst du hoch. Mit Springen geht es höher. Lässt du los, zerplatzt die Blase und du fällst.</p>
+    <p>So kommst du überall hinauf: Stell dich an eine Wand, spring und halte Pusten zur Wand gedrückt. Du landest auf deiner eigenen Blase, federst hoch und pustest gleich die nächste.</p>
     <h2>Gut zu wissen</h2>
     <p>Blasen mit Tropfen, Blitz oder Flamme: Spring hinein, dann räumt das Element Monster weg.</p>
     <p>Mehrere Monster auf einmal bringen einen Buchstaben. Das ganze Wort SAUBER gibt ein Extraherz.</p>

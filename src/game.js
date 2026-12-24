@@ -168,10 +168,11 @@ function touchBubbles(g, input) {
   for (const b of g.bubbles.slice()) {
     const r = radius(b), dx = b.x - p.x, dy = b.y - (p.y - PH / 2);
     // Von oben auf einer leeren Blase gelandet: hochfedern, auch wenn sie noch fliegt.
+    // Das geht nur weiter, solange man springt oder pustet; losgelassen zerplatzt die Blase und man fällt.
     // So klettert man an der Wand: springen, pusten, auf der eigenen Blase landen, wieder pusten.
     if (plain(b) && !p.ground && fell > 0 && b.t > 10 && p.y < b.y + 5 && p.y > b.y - r - 2 && Math.abs(dx) < r + PW / 2 + 2) {
       if (p.vy < 0) continue; // schon abgefedert
-      if (input.jump || p.buffer || input.auto) {
+      if (input.jump || p.buffer || input.blow || input.auto) {
         p.vy = input.jump || p.buffer ? -4.55 : -4; p.buffer = 0; b.vy = 1.4;
         ringing(g);
         emit(g, 'hop', { x: b.x, y: b.y });

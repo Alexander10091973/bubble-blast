@@ -1,5 +1,5 @@
 // Unterbrochene Partie: Es gibt genau einen Spielstand. Wer alle Herzen verliert oder gewinnt, beginnt wieder in Raum 1.
-import { newGame, VERSION, HEARTS } from './game.js';
+import { newGame, VERSION } from './game.js';
 import { ROOMS } from './level.js';
 import { APP_VERSION } from './install.js';
 
@@ -19,8 +19,6 @@ export function keptGame() {
     const { app, game: g } = JSON.parse(localStorage.getItem(KEY));
     if (!ROOMS[g.room] || !(g.player.hearts > 0) || g.phase === 'over' || g.phase === 'won') return null;
     if (app === APP_VERSION && g.v === VERSION) return g;
-    const fresh = newGame(Date.now(), { ...g.entry, god: false });
-    fresh.player.hearts = Math.max(HEARTS, g.player.hearts);
-    return fresh;
+    return newGame(Date.now(), { ...g.entry, hearts: g.player.hearts, god: false });
   } catch { return null; }
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, step, HEARTS } from '../src/game.js';
+import { newGame, step } from '../src/game.js';
 import { botInput } from '../src/bot.js';
 import { keepGame, keptGame } from '../src/save.js';
 
@@ -32,6 +32,6 @@ test('Nach einem Update beginnt der laufende Raum neu, Unsinn wird verworfen', (
   const [[key, text]] = mem;
   mem.set(key, JSON.stringify({ ...JSON.parse(text), app: '0.0.1' }));
   const g = keptGame();
-  assert.deepEqual([g.room, g.score, g.tick, g.player.hearts], [6, 4000, 0, HEARTS]);
+  assert.deepEqual([g.room, g.score, g.tick, g.player.hearts], [6, 4000, 0, 2]);
   for (const bad of ['', 'x', '{}', 'null', '{"game":{"room":99}}']) { mem.set(key, bad); assert.equal(keptGame(), null); }
 });

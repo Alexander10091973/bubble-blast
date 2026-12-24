@@ -338,6 +338,12 @@ test('Panzerling: erste Blase knackt den Panzer, zweite fängt ihn', () => {
   assert.equal(g.enemies.length, 1);
 });
 
+test('Die Herzen gelten für das ganze Spiel, im neuen Raum gibt es keine zurück', () => {
+  const g = empty(0); g.enemies = []; g.player.hearts = 1;
+  run(g, 230);
+  assert.deepEqual([g.room, g.player.hearts], [1, 1]);
+});
+
 test('Schirm trägt zwei Räume weiter, der Rohrkönig beendet das Spiel', () => {
   let g = empty(4); gift(g, 'umbrella'); run(g, 90);
   assert.equal(g.room, 6); assert.equal(g.bonus, false);

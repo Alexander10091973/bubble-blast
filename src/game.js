@@ -19,12 +19,12 @@ export const HURRY = 2700, FLOOD = 4500, FLOOD_TOP = 100; // nach 45 Sekunden we
 const SPEED = 1.35, GRACE = 6, RELOAD = 17, STREAM_RELOAD = 4, ARRIVE = 70, BONUS_TIME = 1200;
 export const NO_INPUT = { left: false, right: false, jump: false, blow: false, jumpEdge: false, blowEdge: false, auto: false };
 
-/** Neues Spiel; from setzt in einem späteren Raum ein: { room, score, letters, lives, god }; god = unverwundbar (Design-Modus). */
+/** Neues Spiel; from setzt in einem späteren Raum ein: { room, score, letters, lives, hearts, god }; god = unverwundbar (Design-Modus). */
 export function newGame(seed = 1, from = {}) {
   const g = {
     v: VERSION, seed: seed >>> 0 || 1, nextId: 1, tick: 0, phase: 'play', timer: 0,
     room: from.room ?? 0, bonus: false, god: !!from.god, score: from.score ?? 0, letters: from.letters ?? '', lives: from.lives ?? 0, best: 0, entry: null,
-    player: { x: 0, y: 0, vx: 0, vy: 0, dir: 1, ground: true, coyote: 0, buffer: 0, reload: 0, puff: 0, safe: 0, hearts: HEARTS, walk: 0 },
+    player: { x: 0, y: 0, vx: 0, vy: 0, dir: 1, ground: true, coyote: 0, buffer: 0, reload: 0, puff: 0, safe: 0, hearts: from.hearts ?? HEARTS, walk: 0 },
     powers: {}, bag: [], seen: [], lastPower: '', events: [],
   };
   enter(g);
@@ -51,7 +51,7 @@ function enter(g) {
   useRoom(room);
   Object.assign(g, { phase: 'play', timer: 0, time: 0, level: H + 10, hurt: false, giftIn: 300, specialIn: 200, rain: 0,
     enemies: [], bubbles: [], items: [], gifts: [], shots: [], drops: [], flames: [], balls: [], skip: false, boss: room.boss ? newBoss(room.boss) : null });
-  Object.assign(p, find(room, 'T')[0], { vx: 0, vy: 0, dir: 1, ground: true, safe: 90, hearts: Math.max(p.hearts, HEARTS) });
+  Object.assign(p, find(room, 'T')[0], { vx: 0, vy: 0, dir: 1, ground: true, safe: 90 }); // die Herzen gelten für das ganze Spiel
   if (!g.bonus) g.entry = { room: g.room, score: g.score, letters: g.letters, lives: g.lives };
   for (const [kind, { letter }] of Object.entries(KINDS)) {
     for (const { x, y } of find(room, letter)) g.enemies.push({ ...make(kind, g.nextId++, x, x < W / 2 ? 1 : -1, ARRIVE), y });

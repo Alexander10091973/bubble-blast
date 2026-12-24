@@ -1,5 +1,5 @@
 // Einfacher Mitspieler: spielt im Titelbild vor und prüft in den Tests, ob der Raum schaffbar ist.
-import { TILE, COLS, roomOf, useRoom, tileAt } from './level.js';
+import { TILE, COLS, W, roomOf, useRoom, tileAt } from './level.js';
 
 /** Steht zwischen zwei Stellen auf dieser Höhe eine Mauer? */
 function walled(x0, x1, y) {
@@ -14,6 +14,9 @@ function canClimb(x, y) {
   for (let r = row - 1; r >= row - 3; r--) if (r > 0 && fits(x - 6, r) && fits(x + 6, r)) return true;
   return false;
 }
+
+/** Gibt es auf dieser Höhe irgendwo eine Plattform in Sprungweite? */
+const ladder = (y) => Array.from({ length: COLS - 2 }, (_, i) => (i + 1) * TILE + 8).some((x) => canClimb(x, y));
 
 export function botInput(g) {
   useRoom(roomOf(g));
@@ -49,6 +52,12 @@ export function botInput(g) {
   if (boss && !boss.held) out.blow = p.fire > 0 || g.tick % 24 < 12; // Blasen steigen auf und treffen auch von unten
   const dx = goal.x - p.x, up = p.y - goal.y;
   if (goal.in && Math.abs(dx) < 14 && up < 72 && up > 0) { if (p.ground && g.tick % 6 === 0) out.jumpEdge = out.jump = true; go(Math.abs(dx) > 3 ? dx : 0); return out; }
+  if (roomOf(g).climb) { // Nester: an der Außenwand auf eigenen Blasen hinauf, dann über den Rand hinein
+    const wall = p.x < W / 2 ? -1 : 1, edge = (wall < 0 ? p.x : W - p.x) - TILE, hop = () => { if (g.tick % 6 === 0) out.jumpEdge = out.jump = true; };
+    if (!p.ground && edge < 12 && p.y > Math.max(goal.y - 20, 40)) { go(wall); out.blow = true; return out; }
+    if (p.ground && up > 20 && !ladder(p.y)) { go(wall); if (edge < 9) { out.blow = true; hop(); } else if (p.hitWall) hop(); return out; }
+    if (p.ground && Math.abs(up) <= 20 && (p.hitWall || tileAt(Math.floor((p.x + p.dir * 10) / TILE), Math.round(p.y / TILE)) === ' ')) { go(Math.abs(dx) > 3 ? dx : 0); hop(); return out; }
+  }
   if (!p.ground) { go(Math.abs(dx) > 4 ? dx : 0); return out; }
   if (up > 20) { // hinauf: zur nächsten Stelle mit Plattform darüber
     if (canClimb(p.x, p.y)) { if (g.tick % 6 === 0) out.jumpEdge = out.jump = true; return out; }

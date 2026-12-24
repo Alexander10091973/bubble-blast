@@ -4,7 +4,8 @@ import { newGame, step, NO_INPUT, POINTS, HEARTS, MAX_HEARTS, HURRY, FLOOD, WORD
 import { bubble, FULL_LIFE } from '../src/bubbles.js';
 import { crumb, make } from '../src/enemies.js';
 import { POWERS } from '../src/powers.js';
-import { ROOMS, BONUS, BONUS_AFTER, ROWS, COLS, H, TILE, find } from '../src/level.js';
+import { ROOMS, BONUS, BONUS_AFTER, PER_WORLD, WORLDS, ROWS, COLS, H, TILE, find, useRoom } from '../src/level.js';
+import { move, JUMP } from '../src/physics.js';
 import { botInput } from '../src/bot.js';
 
 // Für die Regeltests ein fester Übungsraum an Stelle von Raum 2, damit neue Karten sie nicht stören.
@@ -120,6 +121,31 @@ test('An der Wand kann man mit eigenen Blasen beliebig hoch klettern', () => {
     for (let i = 0; i < 600; i++) { step(g, { ...NO_INPUT, blow: true, jump: held }); top = Math.min(top, g.player.y); }
     assert.ok(top < 5 * 16, `Höhe ${top}, Taste gehalten: ${held}`);
   }
+});
+
+test('In jeder Welt gibt es einen Raum, dessen Nester man ohne Blasen nicht erreicht', () => {
+  WORLDS.forEach((name, w) => {
+    const room = real.slice(w * PER_WORLD, (w + 1) * PER_WORLD).find((r) => r.climb);
+    assert.ok(room, name);
+    useRoom(room);
+    // alle Standplätze, die man mit Laufen und Springen erreicht: mit einem Richtungswechsel in der Luft
+    const start = find(room, 'T')[0], seen = new Set(), todo = [start];
+    while (todo.length) {
+      const from = todo.pop(), key = `${Math.round(from.x / 3)},${from.y}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      for (const jump of [0, 1]) for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) for (const turn of a === b ? [0] : [8, 16, 24, 32, 44]) {
+        const e = { x: from.x, y: from.y, vx: a * 1.35, vy: jump * -JUMP, ground: !jump };
+        for (let i = 0; i < 200; i++) {
+          e.vx += ((i < turn ? a : b) * 1.35 - e.vx) * (e.ground ? 0.35 : 0.2);
+          move(e, 13, 20);
+          if (e.ground && (jump ? i > 3 : i > 6)) { todo.push({ x: e.x, y: e.y }); break; }
+        }
+      }
+    }
+    const nests = [...'KBSGP'].flatMap((c) => find(room, c)).filter((m) => ![...seen].some((k) => { const [x, y] = k.split(',').map(Number); return y === m.y && Math.abs(x * 3 - m.x) < 12; }));
+    assert.ok(nests.length >= 2, `${room.name}: ${nests.length}`);
+  });
 });
 
 test('Berührung kostet ein Herz, danach ist man kurz geschützt', () => {

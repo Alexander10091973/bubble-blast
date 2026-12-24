@@ -161,6 +161,7 @@ function react(ev) {
     sparks = art.createSparks();
     if (real) {
       sparks.text(W / 2, 92, ev.bonus ? 'Geheimraum!' : `Raum ${ev.n}`, true, 130); sparks.text(W / 2, 110, ev.name, false, 130);
+      if (!ev.bonus && roomOf(game).climb) { sparks.text(W / 2, 126, 'Spring an der Wand und halte Pusten:', false, 240); sparks.text(W / 2, 139, 'Blasen tragen dich hinauf', false, 240); }
     }
   }
   if (ev.type === 'hurry') { sparks.text(W / 2, 92, 'Beeil dich!', true, 130); sparks.text(W / 2, 110, 'Alle sind jetzt wütend und schneller', false, 130); if (real) buzz(120); }

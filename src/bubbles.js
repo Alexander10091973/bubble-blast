@@ -3,6 +3,8 @@ import { TILE, COLS, W, H, tileAt, flowAt } from './level.js';
 
 export const FLY = 28, EMPTY_LIFE = 420, FULL_LIFE = 480, WARN = 150, MAX_IN = 5, MAX_EMPTY = 12, MAX_STREAM = 28;
 const CEILING = 38;
+/** So nah dürfen sich Mittelpunkte kommen (Anteil der Radien): SNUG stößt ab, unter LINKED gelten zwei Blasen als verhakt. */
+const SNUG = 0.7, LINKED = 0.84;
 
 export const radius = (b) => (b.in.length ? 13 + 2.7 * (b.in.length - 1) : 12);
 export const bubble = (id, x, y, dir, far = false) => ({ id, x, y, vx: dir * (far ? 6.4 : 4.2), vy: 0, fly: far ? FLY + 10 : FLY, life: EMPTY_LIFE, in: [], t: 0, since: 0 });
@@ -29,6 +31,17 @@ export function stepBubble(b) {
   if (b.x < lo || b.x > hi) { b.x = Math.max(lo, Math.min(hi, b.x)); b.vx = 0; }
 }
 
+/** Alle Blasen, die mit b direkt oder über andere verhakt sind, mit ihrem Abstand in Gliedern. Bloßes Berühren zählt nicht. */
+export function linked(b, list) {
+  const found = [], todo = [[b, 0]], open = new Set(list);
+  open.delete(b);
+  for (const [a, depth] of todo) for (const o of open) {
+    if (Math.hypot(o.x - a.x, o.y - a.y) >= (radius(a) + radius(o)) * LINKED) continue;
+    open.delete(o); found.push([o, depth + 1]); todo.push([o, depth + 1]);
+  }
+  return found;
+}
+
 /** Abstoßen, anziehen, verschmelzen. Ruft onMerge(b) für jede neue große Blase. */
 export function mingle(list, onMerge, magnet = false) {
   for (let i = 0; i < list.length; i++) {
@@ -48,7 +61,7 @@ export function mingle(list, onMerge, magnet = false) {
         b.dead = true;
         onMerge(a);
       } else {
-        const f = fits ? (magnet ? 0.9 : d < sum + 16 ? 0.12 : 0) : d < sum - 2 ? -0.3 : 0;
+        const f = fits ? (magnet ? 0.9 : d < sum + 16 ? 0.12 : 0) : d < sum * SNUG ? -0.3 : 0;
         a.x += dx / d * f; a.y += dy / d * f; b.x -= dx / d * f; b.y -= dy / d * f;
       }
     }

@@ -196,6 +196,20 @@ test('Kraft aus der Truhe: aussuchen, aufheben, auslösen, gilt genau einen Raum
   assert.ok(top('spring') < top('') - 20);
 });
 
+test('Verhakte Blasen platzen zusammen, bloßes Berühren reicht nicht', () => {
+  const row = (g, dist, kinds = [null, null, null]) => { // eine volle Blase über dem Otter, daneben weitere im festen Abstand
+    const y = g.player.y - 40, b = full(1, g.player.x, y);
+    g.bubbles = [b, ...kinds.map((k, i) => (k ? Object.assign(full(i + 2, g.player.x + dist * (i + 1), y), { in: [make(k, 90 + i, 0, 1)] }) : { ...bubble(i + 2, g.player.x + dist * (i + 1), y, 0), fly: 0, vx: 0, since: 50 }))];
+    return run(g, 30, { jumpEdge: true }), g;
+  };
+  assert.equal(row(empty(), 17).bubbles.length, 0);
+  assert.equal(row(empty(), 25).bubbles.length, 3);
+  const g = empty(); // Farbaufgabe: die falsche Farbe bleibt verschont
+  g.order = { kinds: ['crumb', 'blot'], at: 0, left: [3, 1], failed: false };
+  row(g, 17, [null, 'blot', null]);
+  assert.ok(!g.order.failed); assert.ok(g.bubbles.some((b) => b.in[0]?.kind === 'blot'));
+});
+
 test('Berührung kostet ein Herz, danach ist man kurz geschützt', () => {
   const g = empty();
   g.player.safe = 0;

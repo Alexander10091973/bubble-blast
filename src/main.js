@@ -225,6 +225,7 @@ function react(ev) {
   if (ev.type === 'orderFail') sparks.text(W / 2, 60, 'Das war die falsche Farbe', false, 110);
   if (ev.type === 'chest') { sparks.text(W / 2, 122, 'Hol dir die Truhe!', false, 150); sparks.burst(ev.x, ev.y, 20, 12, ['#ffd93b', '#ffffff', '#ff9be0']); }
   if (ev.type === 'chestOpen') { sparks.text(W / 2, 92, 'Schatz!', true, 110); sparks.text(W / 2, 110, `${ev.points.toLocaleString('de-DE')} Punkte und eine Kraft`, false, 110); sparks.burst(ev.x, ev.y, 34, 12, ['#ffd93b', '#ff3d64', '#ffffff', '#35b6ff']); if (real) buzz(120); }
+  if (ev.type === 'chain') { sparks.text(ev.x, ev.y - 20, `Kette ${ev.n}`, ev.n > 4); if (real) buzz(20 + ev.n * 6); }
   if (ev.type === 'picked') sparks.text(W / 2, 128, `${KRAFT[ev.kind].name} aufgehoben`, false, 130);
   if (ev.type === 'unleash') { sparks.text(W / 2, 92, `${KRAFT[ev.kind].name}!`, true, 110); sparks.text(W / 2, 110, ev.kind === 'fire' ? 'Pusten schießt Feuer' : 'Gilt für den ganzen Raum', false, 110); sparks.burst(ev.x, ev.y, 34, 14, ['#ffd93b', '#8a4dff', '#ffffff']); if (real) buzz(100); }
   if (ev.type === 'strike') for (let i = 0; i < 4; i++) sparks.burst(ev.x, ev.y - i * 14, 5, 3, ['#ffe600', '#ffffff']);

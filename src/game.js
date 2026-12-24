@@ -2,7 +2,7 @@
 import { TILE, COLS, ROWS, W, H, ROOMS, BONUS_AFTER, PER_WORLD, roomOf, useRoom, find, tileAt } from './level.js';
 import { move, JUMP } from './physics.js';
 import { KINDS, make, stepEnemy, EW, EH } from './enemies.js';
-import { bubble, stepBubble, mingle, radius, MAX_EMPTY, MAX_STREAM, FULL_LIFE } from './bubbles.js';
+import { bubble, stepBubble, mingle, linked, radius, MAX_EMPTY, MAX_STREAM, FULL_LIFE } from './bubbles.js';
 import { POWERS, CHOICES, WHOLE_ROOM, CHEST_FIRE, GIFT_EVERY, GIFT_LIFE, nextPower } from './powers.js';
 import { FIRE_EVERY, FIRE_SHOTS, FIRE_HIT, BOSSES, newBosses, stepBoss, stepAttack, bossParts, bossRadius, calm, FOAM_NEED, FOG_LIFE, BOSS_HELD, SPIT_EVERY, MAX_HELPERS } from './boss.js';
 
@@ -10,6 +10,8 @@ export const VERSION = 4; // Aufbau des Zustands; ältere Zwischenstände werden
 export const PW = 13, PH = 20, HEARTS = 3, MAX_HEARTS = 5;
 export const POINTS = [0, 100, 300, 700, 1500, 3000];
 export const SWEEP = 150, BOSS_POINTS = 2000, WORD_POINTS = 2000, RAIN_POINTS = 1000, RAIN = 12;
+const FUSE = 4; // Schritte von Glied zu Glied
+export const LINK_POINTS = 10;
 export const CHEST_POINTS = 1000;
 export const ITEM_POINTS = 50, ITEMS = ['soap', 'key', 'button', 'spoon', 'marble'];
 export const WORD = 'SAUBER';
@@ -170,12 +172,27 @@ const ringing = (g) => { if (g.powers.ring) addScore(g, 10); };
 
 /* ---- Blasen ---- */
 function burst(g, b) { b.dead = true; emit(g, 'burst', { x: b.x, y: b.y, r: radius(b) }); }
+/** Kettenreaktion: Vom Otter zerplatzt, reißt eine Blase alle mit, die mit ihr verhakt sind, Glied für Glied. */
+function chain(g, b) {
+  const o = g.order, turn = o && !o.failed ? o.kinds[o.at] : null;
+  // Buchstaben sammelt man selbst; bei einer Farbaufgabe bleibt verschont, was die Reihenfolge brechen würde
+  const joins = (q) => !q.dead && !q.fuse && !q.letter && (!q.fly || q === b) && (!turn || (!q.kind && q.in.every((e) => e.kind === turn)));
+  const all = linked(b, g.bubbles.filter(joins));
+  for (const [q, depth] of all) q.fuse = depth * FUSE;
+  if (all.length >= 2) emit(g, 'chain', { x: b.x, y: b.y, n: all.length + 1 });
+}
+function detonate(g, b) {
+  if (b.in.length) popFull(g, b);
+  else if (b.kind) popSpecial(g, b);
+  else { addScore(g, LINK_POINTS); burst(g, b); }
+}
 const sweepDead = (g) => { g.bubbles = g.bubbles.filter((b) => !b.dead); };
 const wrap = (g, e) => ({ ...bubble(g.nextId++, clampX(e.x), Math.max(20, e.y - 7), 0), fly: 0, life: FULL_LIFE, in: [e] });
 
 function stepBubbles(g) {
   for (const b of g.bubbles) {
     stepBubble(b);
+    if (b.fuse && --b.fuse === 0) { detonate(g, b); continue; }
     if (b.fly && plain(b)) {
       const e = awake(g).find((q) => Math.abs(q.x - b.x) < 18 && Math.abs(q.y - EH / 2 - b.y) < 17);
       if (e?.armor) { // der Panzer springt ab, die nächste Blase fängt das Wesen
@@ -217,14 +234,15 @@ function touchBubbles(g, input) {
         p.vy = input.jump || p.buffer ? -4.55 : -4; p.buffer = 0; b.vy = 1.4;
         ringing(g);
         emit(g, 'hop', { x: b.x, y: b.y });
-      } else { burst(g, b); p.coyote = GRACE + 2; }
+      } else { burst(g, b); chain(g, b); p.coyote = GRACE + 2; }
       continue;
     }
+    if (b.dead || b.fuse) continue;
     if (b.fly || b.since < 14 || Math.abs(dx) > r + PW / 2 - 1 || Math.abs(dy) > r + PH / 2 - 1) continue;
     if (b.letter) { takeLetter(g, b); continue; }
     if (p.ground) { b.x += Math.sign(dx || 1) * 0.9; continue; } // am Boden schiebt man Blasen vor sich her
-    if (b.in.length) popFull(g, b);
-    else if (b.kind) popSpecial(g, b); // durch leere Blasen geht es von unten und von der Seite hindurch
+    if (b.in.length) { popFull(g, b); chain(g, b); }
+    else if (b.kind) { popSpecial(g, b); chain(g, b); } // durch leere Blasen geht es von unten und von der Seite hindurch
   }
   sweepDead(g);
 }

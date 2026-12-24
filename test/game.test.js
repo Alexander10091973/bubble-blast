@@ -317,9 +317,10 @@ test('Das Waschgespenst fliegt unsichtbar geradeaus', () => {
 
 test('Drache: Atem schiebt ohne zu verletzen, der Blitz trifft nur auf der Linie', () => {
   const attack = (act, more, place) => { const g = newGame(1, { room: 49 }), b = g.bosses[0]; Object.assign(b, { act, aim: 1, dir: 1, ...more }); Object.assign(g.player, { safe: 0, ...place(b) }); return g; };
-  const wind = attack('wind', {}, (b) => ({ x: b.x + 40, y: b.y + 20, ground: false }));
-  const x = wind.player.x; run(wind, 60);
-  assert.ok(wind.player.x > x + 30); assert.equal(wind.player.hearts, HEARTS);
+  const wind = attack('wind', { aim: 50 }, () => ({ x: 250, y: 224 })); // der Drache ist oben, der Otter läuft unten dagegen an
+  let least = 250;
+  for (let i = 0; i < 125; i++) { run(wind, 1, { left: i > 50 }); if (i > 60) least = Math.max(least, wind.player.x); }
+  assert.ok(least > 265, `nur bis ${least}`); assert.equal(wind.player.hearts, HEARTS);
   for (const [off, hearts] of [[0, HEARTS - 1], [30, HEARTS]]) {
     const g = attack('bolt', { angle: Math.PI / 2 }, (b) => ({ x: b.x + off, y: 224 }));
     run(g, 12); assert.equal(g.player.hearts, hearts, `${off} neben der Linie`);

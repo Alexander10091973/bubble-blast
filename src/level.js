@@ -817,7 +817,7 @@ export const ROOMS = [
     '# =====      ===== #',
     '#                  #',
     '#        T         #',
-    '####################'] },
+    '#####  ######  #####'] },
 ];
 
 /** Geheimraum nach dem fünften Raum jeder Welt, wenn man dort kein Herz verloren hat. */

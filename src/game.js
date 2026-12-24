@@ -476,7 +476,11 @@ function popBoss(g, b) {
   if (g.room < ROOMS.length - 1) g.gifts.push({ id: g.nextId++, kind: 'heart', x: Math.max(40, Math.min(W - 40, b.x)), y: H - TILE, life: 900 }); // Belohnung für die nächste Welt
 }
 function stepFogs(g) {
-  for (const f of g.fogs) { f.life--; f.x += (f.tx - f.x) * 0.05; f.y += (f.ty - f.y) * 0.05; }
+  const p = g.player;
+  for (const f of g.fogs) { // die Wolke kriecht dem Otter langsam hinterher
+    f.life--; f.tx += Math.sign(p.x - f.tx) * 0.2; f.ty += Math.sign(p.y - 14 - f.ty) * 0.12;
+    f.x += (f.tx - f.x) * 0.05; f.y += (f.ty - f.y) * 0.05;
+  }
   g.fogs = g.fogs.filter((f) => f.life > 0);
 }
 

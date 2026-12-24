@@ -1,7 +1,7 @@
 // Bilder der Endgegner und ihrer Angriffe.
 import { TAU, C, oval, box, line, face, film } from './art.js';
 import { W, H } from './level.js';
-import { BOSSES, FOAM_NEED, FOG_LIFE, FOG_R, LOCK, WIND_H, bossParts, bossRadius, facing } from './boss.js';
+import { BOSSES, FOAM_NEED, FOG_LIFE, FOG_R, LOCK, windWidth, bossParts, bossRadius, facing } from './boss.js';
 
 const lump = (g, r, q, color, off = 0) => { g.fillStyle = color; for (let i = 0; i < 8; i++) { const v = i / 8 * TAU + 0.3; oval(g, Math.cos(v) * r * 0.62, Math.sin(v) * r * 0.62 + off, q, q); } oval(g, 0, off, r * 0.8, r * 0.8); };
 const shape = (g, color, pts, r) => { g.fillStyle = color; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x * r, y * r) : g.moveTo(x * r, y * r))); g.closePath(); g.fill(); };
@@ -55,7 +55,7 @@ function dragon(g, b, t, frost) {
     g.restore();
     if (i === 3 || i === 7) { g.fillStyle = gold; oval(g, x - 3, y + q + 2 + Math.sin(t / 9 + i) * 2, 3, 4.5); oval(g, x + 4, y + q + 2 - Math.sin(t / 9 + i) * 2, 3, 4.5); }
   }
-  const open = b.aim || b.doing ? 1 : 0, puff = b.act === 'wind' && b.aim ? 1 + (45 - b.aim) / 45 * 0.28 : 1;
+  const open = b.aim || b.doing ? 1 : 0, puff = b.act === 'wind' && b.aim ? 1 + (50 - b.aim) / 50 * 0.28 : 1;
   g.save(); g.translate(b.x, b.y); g.scale(dir, 1);
   shape(g, '#ff4f3d', [[-0.2, -0.9], [-1.5, -1.1], [-1, -0.5], [-1.8, -0.1], [-1, 0.2], [-1.4, 0.9], [-0.2, 0.7]], r); // Mähne
   line(g, gold, 3.4, [[-r * 0.2, -r * 0.7], [-r * 0.55, -r * 1.4], [-r * 0.3, -r * 1.75]]); line(g, gold, 3.4, [[r * 0.25, -r * 0.75], [r * 0.05, -r * 1.5], [r * 0.4, -r * 1.8]]);
@@ -105,9 +105,14 @@ export function drawAttacks(g, game, t) {
       if (b.aim) { g.save(); g.setLineDash(set ? [] : [4, 6]); line(g, set ? (Math.floor(t / 4) % 2 ? '#ff3b1f' : '#ffe600') : '#ffffffcc', set ? 2.6 : 1.8, [at(18), at(400)]); g.restore(); }
       else { const pts = Array.from({ length: 26 }, (_, i) => { const [x, y] = at(16 + i * 15), z = i ? ((i + (t >> 1)) % 2 ? 6 : -6) : 0; return [x - s * z, y + c * z]; }); line(g, C.ink, 9, pts); line(g, '#ffe600', 6, pts); line(g, '#ffffff', 2.4, pts); }
     }
-    if (b.act === 'wind') for (let i = 0; i < 12; i++) { // beim Luftholen zu ihm hin, dann von ihm weg
-      const q = ((i * 37 + t * (b.aim ? -2 : 6)) % 260 + 260) % 260, x = b.x + b.dir * (24 + q), y = b.y + ((i * 29) % (WIND_H * 2)) - WIND_H;
-      if (x > 10 && x < W - 10) line(g, '#ffffffcc', b.aim ? 1.6 : 2.8, [[x, y], [x + b.dir * (b.aim ? 10 : 24), y + Math.sin(i) * 2]]);
+    if (b.act === 'wind') { // beim Luftholen strömt es zu ihm hin, dann schräg von ihm weg
+      g.save(); g.translate(b.x, b.y); g.rotate(b.angle);
+      g.fillStyle = b.aim ? '#ffffff22' : '#ffffff40'; g.beginPath(); g.moveTo(16, -12); g.lineTo(330, -windWidth(330)); g.lineTo(330, windWidth(330)); g.lineTo(16, 12); g.fill();
+      for (let i = 0; i < 18; i++) {
+        const q = ((i * 53 + t * (b.aim ? -2 : 7)) % 300 + 300) % 300 + 20, y = (((i * 29) % 40) / 20 - 1) * windWidth(q) * 0.85, n = b.aim ? 9 : 26;
+        line(g, '#ffffffdd', b.aim ? 1.6 : 3, [[q, y], [q + n, y * (1 + n * 0.3 / windWidth(q))]]);
+      }
+      g.restore();
     }
     if (b.aim && b.act.startsWith('call')) for (let i = 0; i < 6; i++) { const v = i / 6 * TAU + t / 12, q = bossRadius(b) + 8 + b.aim * 0.5; g.fillStyle = '#7b35e8'; oval(g, b.x + Math.cos(v) * q, b.y + Math.sin(v) * q, 3, 3); }
     if (b.aim && (b.act === 'fan' || b.act === 'pair')) { const r = bossRadius(b); g.strokeStyle = '#ffffffdd'; g.lineWidth = 2.4; g.beginPath(); g.arc(b.x, b.y, r + 4 + b.aim * 0.4, 0, TAU); g.stroke(); }

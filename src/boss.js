@@ -6,7 +6,7 @@
 // - Herbeigerufene Monster haben eine Obergrenze (MAX_HELPERS).
 import { TILE, W, H } from './level.js';
 
-export const FOAM_NEED = 14, BOSS_HELD = 420, SPIT_EVERY = 420, MAX_HELPERS = 3, FOG_LIFE = 420, FOG_R = 48;
+export const FOAM_NEED = 14, BOSS_HELD = 420, SPIT_EVERY = 420, MAX_HELPERS = 3, FOG_LIFE = 540, FOG_R = 80;
 /** Feuer zum Einsammeln: jedes gibt FIRE_SHOTS Schüsse, ein Treffer zählt so viel wie FIRE_HIT Blasen. */
 export const FIRE_EVERY = 600, FIRE_SHOTS = 3, FIRE_HIT = 4;
 
@@ -80,6 +80,13 @@ const at = (b, p, spread, v, api) => {
 };
 const room = (g) => MAX_HELPERS - g.enemies.length;
 const far = (g, b) => Math.hypot(g.player.x - b.x, g.player.y - 10 - b.y) > 75; // nie aus nächster Nähe schießen
+const aimAt = (b, g) => { b.dir = Math.sign(g.player.x - b.x) || 1; b.angle = Math.atan2(g.player.y - 10 - b.y, g.player.x - b.x); };
+/** Der Atem wird mit der Entfernung breiter. */
+export const windWidth = (along) => 26 + along * 0.3;
+function inWind(b, x, y) {
+  const c = Math.cos(b.angle), s = Math.sin(b.angle), dx = x - b.x, dy = y - b.y, along = dx * c + dy * s;
+  return along > 0 && Math.abs(dy * c - dx * s) < windWidth(along);
+}
 const ATTACKS = {
   // drei Flammen fallen neben und auf den Otter, die Spuren sieht man vorher
   flames: { aim: 65, begin(b, g) { const x = Math.max(76, Math.min(W - 76, g.player.x)); b.marks = [x - 50, x, x + 50]; }, fire(b, g, api) { b.marks.forEach(api.flame); } },
@@ -88,12 +95,11 @@ const ATTACKS = {
   callOne: { aim: 45, can: (g) => room(g) >= 1, fire(b, g, api) { api.call(b, ['blot']); } },
   callTwo: { aim: 45, can: (g) => room(g) >= 2, fire(b, g, api) { api.call(b, ['crumb', 'crumb']); } },
   vanish: { aim: 45, can: (g, b) => !b.gone, fire(b, g, api) { b.gone = 200; b.rest = 70; api.emit('vanish', { x: b.x, y: b.y }); } },
-  // der Atem schiebt Otter und Blasen weg, tut aber nicht weh
-  wind: { aim: 45, begin(b, g) { b.dir = Math.sign(g.player.x - b.x) || 1; }, time: 75, during(b, g) {
-    const hit = (q, y) => (q.x - b.x) * b.dir > 0 && Math.abs(y - b.y) < WIND_H;
+  // der Atem bläst schräg auf den Otter und schiebt ihn weg, stärker als er laufen kann, tut aber nicht weh
+  wind: { aim: 50, begin: aimAt, aiming(b, g) { if (b.aim > 20) aimAt(b, g); }, time: 80, during(b, g) {
     const p = g.player;
-    if (hit(p, p.y - 10)) p.vx += b.dir * 0.42;
-    for (const q of g.bubbles) if (hit(q, q.y)) q.vx += b.dir * 0.22;
+    if (inWind(b, p.x, p.y - 10)) p.vx += b.dir * (p.ground ? 0.9 : 0.6);
+    for (const q of g.bubbles) if (inWind(b, q.x, q.y)) q.vx += b.dir * 0.22;
   }, fire(b, g, api) { api.emit('wind'); } },
   fog: { aim: 40, can: (g) => g.fogs.length < 2, begin(b, g) { b.dir = Math.sign(g.player.x - b.x) || 1; }, fire(b, g, api) { api.fog(b); } },
   // Blitz: erst folgt die Ziellinie, dann steht sie fest, dann schlägt er ein
@@ -104,7 +110,7 @@ const ATTACKS = {
     if (dx * c + dy * s > 0 && Math.abs(dy * c - dx * s) < 9) api.hurt(b.x);
   } },
 };
-export const WIND_H = 58, LOCK = 52;
+export const LOCK = 52;
 
 /** Einen Schritt lang drohen, angreifen oder verschnaufen. busy: ein anderer Gegner greift gerade an. */
 export function stepAttack(b, g, api, busy) {

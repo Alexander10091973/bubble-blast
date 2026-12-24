@@ -21,6 +21,7 @@ public class MainActivity extends Activity {
     // ES-Module und localStorage brauchen eine https-Herkunft; alle Anfragen werden lokal beantwortet.
     private static final String HOST = "bubblecrush.invalid";
     private static final String UPDATE_URL = "https://alexander10091973.github.io/bubble-crush/package.json";
+    private static final String SCORES_HOST = "bubblecrush-30d87-default-rtdb.europe-west1.firebasedatabase.app"; // wie DB_URL in online.js
     private WebView web;
 
     @Override
@@ -59,9 +60,9 @@ public class MainActivity extends Activity {
         web.loadUrl("https://" + HOST + "/index.html");
     }
 
-    /** Liefert die Spieldateien aus der APK. Nach außen darf nur die Versionsabfrage. */
+    /** Liefert die Spieldateien aus der APK. Nach außen darf nur Versionsabfrage und Bestenliste. */
     private WebResourceResponse serve(Uri url) {
-        if (UPDATE_URL.equals(url.toString())) return null;
+        if (UPDATE_URL.equals(url.toString()) || ("https".equals(url.getScheme()) && SCORES_HOST.equals(url.getHost()))) return null;
         String path = url.getPath() == null ? "" : url.getPath().substring(1);
         if (HOST.equals(url.getHost())) {
             try {

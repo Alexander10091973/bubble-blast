@@ -38,7 +38,7 @@
       <li>Leere Blasen sind Trampoline: Halte Springen gedrückt.</li>
     </ol>
     <p id="keys"></p>
-    <div class="row"><button id="start" class="main">Spielen</button><button id="openRooms">Räume</button><button id="openHelp">Hilfe</button><button id="openSet">Einstellungen</button><button id="openDesign" hidden>Design-Modus</button><button id="install" hidden>App installieren</button></div>
+    <div class="row"><button id="start" class="main">Spielen</button><button id="openRooms">Räume</button><button id="openHelp">Hilfe</button><button class="openTop">Bestenliste</button><button id="openSet">Einstellungen</button><button id="openDesign" hidden>Design-Modus</button><button id="install" hidden>App installieren</button></div>
   </div>
 </div>
 <div class="panel" id="pause" hidden>
@@ -63,7 +63,7 @@
   <div class="card">
     <h2 id="endHead"></h2>
     <p id="endText"></p>
-    <div class="row"><button id="again" class="main">Nochmal</button><button id="toTitle">Titelbild</button></div>
+    <div class="row"><button id="again" class="main">Nochmal</button><button class="openTop">Bestenliste</button><button id="toTitle">Titelbild</button></div>
   </div>
 </div>
 <div class="panel" id="rooms" hidden>
@@ -84,6 +84,19 @@
     </ol>
     <p id="apkNote" class="note">Die App läuft auch ohne Internet. Dein Fortschritt aus dem Browser wird nicht übernommen.</p>
     <div class="row"><a id="getApk" class="main">App herunterladen</a><button id="pwa" hidden>Ohne Download zum Startbildschirm</button><button id="closeApk">Zurück</button></div>
+  </div>
+</div>
+<div class="panel" id="top" hidden>
+  <div class="card">
+    <h2>Bestenliste</h2>
+    <form id="joinForm">
+      <label for="nick">Dein Spitzname</label>
+      <div class="field"><input id="nick" maxlength="16" autocomplete="off" enterkeyhint="done" required><button id="joinBtn" class="main">Mitmachen</button></div>
+      <p class="note">Den Namen und dein bestes Ergebnis sehen alle, die das Spiel haben. Nimm also nicht deinen vollen Namen.</p>
+    </form>
+    <p id="topNote" role="status"></p>
+    <ol id="topList"></ol>
+    <div class="row"><button id="closeTop" class="main">Zurück</button><button id="rename" hidden>Namen ändern</button><button id="leaveTop" hidden>Eintrag löschen</button></div>
   </div>
 </div>
 <div class="panel" id="design" hidden>

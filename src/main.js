@@ -8,6 +8,7 @@ import { botInput } from './bot.js';
 import * as art from './art.js';
 import * as audio from './audio.js';
 import { setMusic, tempo } from './music.js';
+import * as online from './online.js';
 import { platform, findUpdate, apkUrl } from './install.js';
 
 const $ = (id) => document.getElementById(id);
@@ -176,7 +177,7 @@ function react(ev) {
 /* ---- Menüs ---- */
 function setMode(m) {
   mode = m;
-  for (const id of ['title', 'pause', 'end', 'help', 'rooms', 'design', 'apk']) $(id).hidden = id !== m;
+  for (const id of ['title', 'pause', 'end', 'help', 'rooms', 'design', 'apk', 'top']) $(id).hidden = id !== m;
   $('hud').hidden = m === 'title'; $('pauseBtn').hidden = m !== 'play';
   input.setActive(m === 'play');
   document.activeElement?.blur?.();
@@ -197,9 +198,15 @@ function start(from) {
 function test(room) { design = true; start({ room, god: store.god }); }
 function openPause() { $('designBox').hidden = !design || mode === 'title'; back = mode; $('restart').hidden = $('leave').hidden = mode === 'title'; $('pause').querySelector('h2').textContent = mode === 'title' ? 'Einstellungen' : 'Pause'; $('resume').textContent = mode === 'title' ? 'Fertig' : 'Weiter'; setMode('pause'); }
 function resume() { audio.unlock(); setMode(back); }
-function finish() {
-  const won = game.phase === 'won', record = !design && game.score > store.best;
+/** Rekord merken und in die Bestenliste schicken, auch wenn jemand mitten im Spiel aufhört. */
+function keepScore() {
+  const record = !design && game.score > store.best;
+  if (!design && game.score > 0) online.submit(game.score, game.room + 1);
   if (record) { store.best = game.score; save(); }
+  return record;
+}
+function finish() {
+  const won = game.phase === 'won', record = keepScore();
   $('endHead').textContent = won ? 'Die Seifenfabrik ist sauber!' : 'Das war zu schmutzig';
   $('endText').textContent = `${game.score.toLocaleString('de-DE')} Punkte. ` +
     (record ? 'Das ist dein neuer Rekord. ' : `Dein Rekord: ${store.best.toLocaleString('de-DE')}. `) +
@@ -210,7 +217,7 @@ function finish() {
 $('start').onclick = () => { design = false; start(); };
 $('again').onclick = () => start(game.phase === 'won' ? { room: 0 } : { ...game.entry, god: game.god });
 $('restart').onclick = () => start({ ...game.entry, god: game.god });
-$('leave').onclick = () => { slide = null; game = demo(); setMode('title'); };
+$('leave').onclick = () => { keepScore(); slide = null; game = demo(); setMode('title'); };
 $('openRooms').onclick = () => {
   $('roomList').replaceChildren(...ROOMS.map((r, i) => { const b = document.createElement('button'); b.textContent = i + 1; b.title = r.name; b.disabled = i >= store.open; b.style.background = art.lookOf(r).plat[1]; b.onclick = () => { design = false; start({ room: i }); }; return b; }));
   $('rooms').hidden = false;
@@ -251,6 +258,47 @@ for (const [kind, p] of Object.entries(POWERS)) { // im Test jedes Werkzeug sofo
   b.onclick = () => { game.gifts.push({ id: game.nextId++, kind, x: game.player.x, y: game.player.y, life: 60 }); resume(); };
   $('getPower').append(b);
 }
+/* Bestenliste: wer einen Spitznamen einträgt, macht mit seinem besten Ergebnis mit. */
+const li = (e, place) => {
+  const row = document.createElement('li'), cell = (tag, cls, text) => { const c = document.createElement(tag); c.className = cls; c.textContent = text; row.append(c); };
+  row.classList.toggle('me', e.me);
+  cell('span', 'place', place); cell('span', 'who', e.name); cell('span', 'points', e.score.toLocaleString('de-DE')); cell('small', '', `Raum ${e.room}`);
+  return row;
+};
+let asked = 0;
+async function showTop(note = '') {
+  const mine = online.me(), turn = ++asked;
+  $('top').hidden = false;
+  $('joinForm').hidden = !!mine.name; $('rename').hidden = $('leaveTop').hidden = !mine.name; $('joinBtn').textContent = 'Mitmachen';
+  $('topNote').textContent = note || 'Wird geladen …';
+  try {
+    await online.flush();
+    const list = await online.top();
+    if (turn !== asked) return; // inzwischen neu geöffnet
+    $('topList').replaceChildren(...list.map((e, i) => li(e, i + 1)));
+    $('topNote').textContent = note || (!list.length ? 'Noch ist niemand eingetragen.'
+      : mine.name && !mine.score ? 'Du bist dabei. Dein Eintrag erscheint nach deinem nächsten Spiel.'
+        : online.me().open && mine.name ? 'Dein letztes Ergebnis ist noch nicht hochgeladen. Es wird später noch einmal versucht.' : '');
+  } catch { if (turn === asked) $('topNote').textContent = 'Die Bestenliste ist gerade nicht erreichbar. Bist du online?'; }
+}
+for (const b of document.querySelectorAll('.openTop')) { b.hidden = !online.enabled(); b.onclick = () => showTop(); }
+$('closeTop').onclick = () => { asked++; $('top').hidden = true; };
+$('rename').onclick = () => { $('nick').value = online.me().name ?? ''; $('joinForm').hidden = false; $('rename').hidden = true; $('joinBtn').textContent = 'Speichern'; $('nick').focus(); };
+$('joinForm').onsubmit = async (e) => {
+  e.preventDefault();
+  if (!online.cleanName($('nick').value)) return;
+  $('nick').blur();
+  if (!online.me().score && store.best) online.submit(store.best, store.open); // Rekord aus der Zeit vor der Bestenliste
+  await online.join($('nick').value);
+  showTop();
+};
+let sure = 0;
+$('leaveTop').onclick = async () => { // zweimal tippen, damit es nicht aus Versehen passiert
+  if (Date.now() - sure > 4000) { sure = Date.now(); $('topNote').textContent = 'Tippe noch einmal auf "Eintrag löschen", um deinen Namen und dein Ergebnis zu entfernen.'; return; }
+  sure = 0;
+  try { await online.leave(); $('nick').value = ''; showTop(); } catch { $('topNote').textContent = 'Das hat nicht geklappt. Bist du online?'; }
+};
+if (online.enabled()) { online.flush(); addEventListener('online', () => online.flush()); }
 $('closeRooms').onclick = () => { $('rooms').hidden = true; };
 $('resume').onclick = resume; $('openSet').onclick = openPause; $('pauseBtn').onclick = openPause;
 for (const id of ['openHelp', 'pauseHelp']) $(id).onclick = () => { $('help').hidden = false; $('help').scrollTop = 0; };
@@ -324,7 +372,7 @@ if (where === 'app') findUpdate().then((v) => {
 });
 // Zurück-Taste der Android-App: true heißt erledigt, false schließt die App
 window.gameBack = () => {
-  const open = ['help', 'rooms', 'design', 'apk'].find((id) => !$(id).hidden);
+  const open = ['help', 'rooms', 'design', 'apk', 'top'].find((id) => !$(id).hidden);
   if (open) $(open).hidden = true;
   else if (mode === 'play') openPause();
   else if (mode === 'pause') resume();

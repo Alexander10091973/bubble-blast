@@ -1,0 +1,26 @@
+{
+  "rules": {
+    "scores": {
+      ".read": "query.orderByChild === 'score' && query.limitToLast <= 100",
+      ".indexOn": "score",
+      "$id": {
+        ".write": "$id.matches(/^[0-9a-f]{20}$/) && newData.parent().parent().child('proof').child($id).child('n').val() > (root.child('proof').child($id).child('n').exists() ? root.child('proof').child($id).child('n').val() : 0)",
+        ".validate": "newData.hasChildren(['name', 'score', 'room', 'at'])",
+        "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 16" },
+        "score": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 9999999 && newData.val() % 1 === 0 && (!data.exists() || newData.val() >= data.val())" },
+        "room": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 200 && newData.val() % 1 === 0" },
+        "at": { ".validate": "newData.val() === now" },
+        "$x": { ".validate": false }
+      }
+    },
+    "proof": {
+      "$id": {
+        ".write": "$id.matches(/^[0-9a-f]{20}$/) && newData.exists() && (!data.exists() || data.child('key').val() === newData.child('key').val())",
+        ".validate": "newData.hasChildren(['key', 'n'])",
+        "key": { ".validate": "newData.isString() && newData.val().matches(/^[0-9a-f]{32}$/)" },
+        "n": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000000000 && (!data.exists() || newData.val() > data.val())" },
+        "$x": { ".validate": false }
+      }
+    }
+  }
+}

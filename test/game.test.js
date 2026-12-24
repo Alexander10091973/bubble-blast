@@ -235,6 +235,20 @@ test('Waschzuber: zu viele Blasen locken höchstens drei Monster ohne Punkte an,
   assert.ok(run(h, 1).includes('tubClean')); assert.equal(h.score, TUB_POINTS);
 });
 
+test('Eine einzige Blase trägt nach oben, auch wenn man im Takt tippt, und füllt den Waschzuber nicht', () => {
+  for (const held of [() => true, (i) => i % 24 < 12]) {
+    const g = empty(6);
+    Object.assign(g.player, { x: 26, y: 170, ground: false, dir: 1 });
+    g.bubbles = [{ ...bubble(1, 28, 190, 1), fly: 0, vx: 0, t: 20, since: 50 }];
+    let top = 999;
+    for (let i = 0; i < 420; i++) { step(g, { ...NO_INPUT, jump: held(i), jumpEdge: i % 24 === 0 && held(1) !== held(13) }); top = Math.min(top, g.player.y); }
+    assert.ok(top < 90, `nur bis ${top}`);
+  }
+  const g = empty(); g.tub = { fill: 5, out: 0 };
+  Object.assign(g.player, { x: 100, y: 170, ground: false }); g.bubbles = [{ ...bubble(1, 100, 190, 1), fly: 0, vx: 0, t: 20, since: 50 }];
+  run(g, 200, { jump: true }); assert.equal(g.tub.fill, 4);
+});
+
 test('Berührung kostet ein Herz, danach ist man kurz geschützt', () => {
   const g = empty();
   g.player.safe = 0;

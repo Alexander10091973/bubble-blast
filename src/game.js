@@ -20,6 +20,7 @@ const LIFE_AT = [3000, 8000, 15000];
 /** Punktzahl für das n-te Extraherz (ab 0): feste Stufen, danach alle 10.000. */
 export const lifeAt = (n) => LIFE_AT[n] ?? LIFE_AT.at(-1) + 10000 * (n - LIFE_AT.length + 1);
 export const HURRY = 2700, FLOOD = 4500, FLOOD_TOP = 100; // nach 45 Sekunden werden alle wütend, nach 75 steigt Schmutzwasser
+const HOP = -4.7, HOLD = 14; // Abfedern auf Blasen
 const SPEED = 1.35, GRACE = 6, RELOAD = 17, STREAM_RELOAD = 4, ARRIVE = 70, BONUS_TIME = 1200;
 export const NO_INPUT = { left: false, right: false, jump: false, blow: false, jumpEdge: false, blowEdge: false, powerEdge: false, auto: false };
 
@@ -145,6 +146,8 @@ function stepPlayer(g, input) {
   if (Math.abs(p.vx) < 0.02) p.vx = 0;
   // nachsichtige Sprünge: kurz nach der Kante und kurz vor der Landung
   p.coyote = p.ground ? GRACE : Math.max(0, p.coyote - 1);
+  p.jumped = input.jump ? HOLD : Math.max(0, (p.jumped ?? 0) - 1);
+  p.grip = input.jump || input.blow ? HOLD : Math.max(0, (p.grip ?? 0) - 1); // kurz losgelassen zählt noch als gehalten
   p.buffer = input.jumpEdge ? GRACE : Math.max(0, p.buffer - 1);
   if (p.buffer && p.coyote) { p.vy = -JUMP * (g.powers.spring ? 1.22 : g.powers.paws ? 1.12 : 1); p.buffer = p.coyote = 0; ringing(g); emit(g, 'jump'); }
   move(p, PW, PH);
@@ -257,10 +260,14 @@ function touchBubbles(g, input) {
     // Von oben auf einer leeren Blase gelandet: hochfedern, auch wenn sie noch fliegt.
     // Das geht nur weiter, solange man springt oder pustet; losgelassen zerplatzt die Blase und man fällt.
     // So klettert man an der Wand: springen, pusten, auf der eigenen Blase landen, wieder pusten.
-    if (plain(b) && !p.ground && fell > 0 && b.t > 10 && p.y < b.y + 5 && p.y > b.y - r - 2 && Math.abs(dx) < r + PW / 2 + 2) {
+    if (plain(b) && !p.ground && fell > 0 && b.t > 10 && p.y < b.y + 7 && p.y > b.y - r - 2 && Math.abs(dx) < r + PW / 2 + 8) {
       if (p.vy < 0) continue; // schon abgefedert
-      if (input.jump || p.buffer || input.blow || input.auto) {
-        p.vy = input.jump || p.buffer ? -4.55 : -4; p.buffer = 0; b.vy = 1.4;
+      if (p.grip || p.buffer || input.auto) {
+        p.vy = input.jump || p.jumped || p.buffer ? HOP : -4.2; p.buffer = 0;
+        b.vy = 0.3; b.dip = 12; b.life = Math.max(b.life, 200); // sie gibt nur kurz nach und trägt einen weiter mit hinauf
+        if (!input.left && !input.right) p.vx += Math.max(-0.5, Math.min(0.5, dx * 0.05)); // ohne Richtung bleibt man über ihr
+        if (g.tub && !b.used && g.tub.out < TUB_MAX) g.tub.fill = Math.max(0, g.tub.fill - 1); // Kletterblasen füllen den Zuber nicht
+        b.used = true;
         ringing(g);
         emit(g, 'hop', { x: b.x, y: b.y });
       } else { burst(g, b); chain(g, b); p.coyote = GRACE + 2; }

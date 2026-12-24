@@ -306,7 +306,8 @@ export function drawBubble(g, b, t) {
     g.fillStyle = RAINBOW['SAUBER'.indexOf(b.letter)]; oval(g, b.x, b.y, r * 0.8, r * 0.8);
     word(g, b.letter, b.x, b.y + 5, 15, '#fff');
   }
-  film(g, b.x, b.y, r, t, late, b.id);
+  const dip = b.dip > 0 ? Math.sin(b.dip / 12 * Math.PI) * 0.16 : 0; // gibt unter dem Otter kurz nach
+  g.save(); g.translate(b.x, b.y); g.scale(1 + dip, 1 - dip); film(g, 0, 0, r, t, late, b.id); g.restore();
 }
 function word(g, s, x, y, size, color) {
   g.font = `${size}px "Lilita One", Nunito, sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round';

@@ -10,7 +10,7 @@ export const radius = (b) => (b.in.length ? 13 + 2.7 * (b.in.length - 1) : 12);
 export const bubble = (id, x, y, dir, far = false) => ({ id, x, y, vx: dir * (far ? 6.4 : 4.2), vy: 0, fly: far ? FLY + 10 : FLY, life: EMPTY_LIFE, in: [], t: 0, since: 0 });
 
 export function stepBubble(b) {
-  b.t++; b.since++;
+  b.t++; b.since++; if (b.dip) b.dip--;
   if (b.fly > 0) {
     b.fly--; b.vx *= 0.95;
     const col = Math.floor((b.x + b.vx + Math.sign(b.vx) * 7) / TILE); // Mauern halten gepustete Blasen auf

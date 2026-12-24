@@ -10,6 +10,7 @@ export const VERSION = 4; // Aufbau des Zustands; ältere Zwischenstände werden
 export const PW = 13, PH = 20, HEARTS = 3, MAX_HEARTS = 5;
 export const POINTS = [0, 100, 300, 700, 1500, 3000];
 export const SWEEP = 150, BOSS_POINTS = 2000, WORD_POINTS = 2000, RAIN_POINTS = 1000, RAIN = 12;
+export const TUB_POINTS = 1000, TUB_MAX = 3; // Lohn, wenn der Waschzuber nie überläuft; höchstens so viele Zusatzmonster
 const FUSE = 4; // Schritte von Glied zu Glied
 export const LINK_POINTS = 10;
 export const CHEST_POINTS = 1000;
@@ -62,6 +63,7 @@ function enter(g) {
     for (const { x, y } of find(room, letter)) g.enemies.push({ ...make(kind, g.nextId++, x, x < W / 2 ? 1 : -1, ARRIVE), y });
   }
   g.order = room.order ? { kinds: room.order, at: 0, left: room.order.map((k) => g.enemies.filter((e) => e.kind === k).length), failed: false } : null;
+  g.tub = room.tub ? { fill: 0, out: 0 } : null;
   if (g.order) for (const e of g.enemies) e.keep = true; // auch wütend behalten sie hier ihre Farbe
   for (const { x, y } of find(room, 'o')) g.items.push(anItem(g, x, y, 0, 0, { life: 1e5, ground: true }));
   emit(g, 'room', { n: g.room + 1, name: room.name, bonus: g.bonus });
@@ -104,6 +106,7 @@ function progress(g) {
     const done = room.bonus ? !g.items.length || g.time >= BONUS_TIME : !g.bosses.length && !g.enemies.length && !g.bubbles.some((b) => b.in.length);
     if (!done) return;
     g.phase = 'clear'; g.timer = room.bonus ? 60 : g.gifts.some((q) => q.kind === 'chest') ? 540 : g.rain || room.boss ? 360 : 200;
+    if (g.tub && !g.tub.out && !g.skip) { addScore(g, TUB_POINTS); emit(g, 'tubClean', { points: TUB_POINTS }); }
     emit(g, 'clear', { world: room.boss ? (g.room + 1) / PER_WORLD : 0 });
   } else if (--g.timer <= 0) {
     if (g.skip) { g.bonus = false; g.room += 2; enter(g); return; }
@@ -166,7 +169,18 @@ function stepPlayer(g, input) {
     const empty = g.bubbles.filter(plain);
     if (empty.length > (g.powers.stream ? MAX_STREAM : MAX_EMPTY)) burst(g, empty[0]);
     emit(g, 'blow');
+    if (g.tub) fillTub(g);
   }
+}
+/** Jede Blase füllt den Waschzuber. Läuft er über, klettert ein Monster heraus, das keine Punkte bringt. */
+function fillTub(g) {
+  const tub = g.tub, { x, y, holds } = roomOf(g).tub;
+  if (g.phase !== 'play' || tub.out >= TUB_MAX) return;
+  tub.fill += g.powers.stream ? 0.25 : 1; // die Schaumdüse pustet viermal so schnell
+  if (tub.fill < holds) return;
+  tub.out++; tub.fill = tub.out < TUB_MAX ? 0 : holds;
+  g.enemies.push({ ...make('crumb', g.nextId++, x, g.player.x < x ? 1 : -1), y: y - 20, vy: -3, extra: true }); // springt vom Otter weg
+  emit(g, 'overflow', { x, y: y - 24, n: tub.out });
 }
 const ringing = (g) => { if (g.powers.ring) addScore(g, 10); };
 
@@ -248,9 +262,9 @@ function touchBubbles(g, input) {
 }
 
 function popFull(g, b) {
-  const n = b.in.length, points = POINTS[n];
+  const own = b.in.filter((e) => !e.extra), n = own.length, points = POINTS[n]; // Monster aus dem Waschzuber zählen nicht
   addScore(g, points); g.best = Math.max(g.best, n);
-  b.in.forEach((e, i) => g.items.push(anItem(g, b.x, b.y + 5, (i - (n - 1) / 2) * 0.9, -2.4 - 0.3 * i)));
+  own.forEach((e, i) => g.items.push(anItem(g, b.x, b.y + 5, (i - (n - 1) / 2) * 0.9, -2.4 - 0.3 * i)));
   b.dead = true;
   if (n > 1) {
     g.giftIn = Math.min(g.giftIn, 40); // mehrere auf einmal: das nächste Werkzeug kommt sofort
@@ -308,9 +322,10 @@ function popSpecial(g, b) {
 /** Einen freien Gegner ohne Blase wegräumen (Dampf, Frost, Wasser, Blitz, Feuer). */
 function sweep(g, e) {
   g.enemies.splice(g.enemies.indexOf(e), 1);
-  addScore(g, SWEEP);
-  g.items.push(anItem(g, e.x, e.y - 4, 0, -2.4));
-  emit(g, 'sweep', { x: e.x, y: e.y - 7, points: SWEEP });
+  const points = e.extra ? 0 : SWEEP;
+  addScore(g, points);
+  if (points) g.items.push(anItem(g, e.x, e.y - 4, 0, -2.4));
+  emit(g, 'sweep', { x: e.x, y: e.y - 7, points });
 }
 function sweepNear(g, x, y, rx, ry) { for (const e of awake(g)) if (Math.abs(e.x - x) < rx && Math.abs(e.y - EH / 2 - y) < ry) sweep(g, e); }
 

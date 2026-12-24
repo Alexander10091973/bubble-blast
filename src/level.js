@@ -6,6 +6,7 @@ export const TILE = 16, COLS = 20, ROWS = 15, W = COLS * TILE, H = ROWS * TILE;
 /**
  * special: welche Spezialblasen hereinschweben. look: Farbe und Hintergrundbild.
  * climb: die Monster sitzen in Nestern, an die man nur über eigene Blasen kommt (an der Wand hinauf).
+ * tub: Waschzuber, läuft nach so vielen Blasen über, dann klettert ein Monster heraus. Faustregel: doppelt so viele, wie man mindestens braucht.
  * order: Farbaufgabe, erst alle Monster der ersten Art, dann alle der nächsten; dafür gibt es eine Schatztruhe.
  * flow: Luftströmungen als Rechtecke [Spalte, Zeile, bis Spalte, bis Zeile, Richtung ^ v < >]; sonst geht es nach oben.
  */
@@ -257,7 +258,7 @@ export const ROOMS = [
     '#                  #',
     '# T                #',
     '#####   ####   #####'] },
-  { name: 'Zwei Türme', look: [4, 'gears'], special: ['fire'], map: [
+  { name: 'Zwei Türme', look: [4, 'gears'], tub: { x: 160, y: 128, holds: 16 }, special: ['fire'], map: [
     '#                  #',
     '#                  #',
     '#                  #',
@@ -596,7 +597,7 @@ export const ROOMS = [
     '#                  #',
     '#   T              #',
     '#######      #######'] },
-  { name: 'Flusenkeller', look: [11, 'laundry'], special: ['water'], map: [
+  { name: 'Flusenkeller', look: [11, 'laundry'], tub: { x: 160, y: 128, holds: 22 }, special: ['water'], map: [
     '#                  #',
     '#                  #',
     '#                  #',

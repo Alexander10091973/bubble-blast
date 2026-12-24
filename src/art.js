@@ -424,6 +424,27 @@ export function orderMarks(g, game, t) {
   for (const e of game.enemies) if (e.kind === kind && !e.wait) mark(e.x, e.y - 24);
   for (const b of game.bubbles) if (b.in.length && b.in.every((e) => e.kind === kind)) mark(b.x, b.y - radius(b) - 2);
 }
+/** Waschzuber: Wasser im Sichtfenster und Schaumberg zeigen, wie voll er ist; kurz vor dem Überlaufen wackelt er. */
+export function drawTub(g, { x, y, holds }, { fill, out }, t) {
+  const k = Math.min(1, fill / holds), late = k > 0.75 && k < 1;
+  g.save(); g.translate(x, y); if (late) g.rotate(Math.sin(t / 2.5) * 0.05);
+  // Schaumberg wächst über den Rand
+  const foam = Math.round(k * 13);
+  for (let i = 0; i < foam; i++) {
+    const row = i < 6 ? 0 : i < 10 ? 1 : 2, n = [6, 4, 3][row], c = i - [0, 6, 10][row], px = (c - (n - 1) / 2) * 6.6, py = -27 - row * 5 + Math.sin(t / 15 + i) * 0.5;
+    g.fillStyle = '#f2fbff'; g.strokeStyle = '#4fa3dc'; g.lineWidth = 0.8; g.beginPath(); g.arc(px, py, 4.6 - row * 0.4, 0, TAU); g.fill(); g.stroke();
+    g.fillStyle = '#ffc4ec99'; oval(g, px + 1, py + 1.3, 1.8, 1.6); g.fillStyle = '#fff'; oval(g, px - 1.4, py - 1.5, 1.2, 1.1);
+  }
+  g.fillStyle = '#7a3b12'; g.beginPath(); g.moveTo(-21, -26); g.lineTo(21, -26); g.lineTo(17, 0); g.lineTo(-17, 0); g.fill();
+  g.fillStyle = '#c97a35'; g.beginPath(); g.moveTo(-19, -25); g.lineTo(19, -25); g.lineTo(15.4, -1.4); g.lineTo(-15.4, -1.4); g.fill();
+  for (const s of [-1, 1]) line(g, '#7a3b12', 1.1, [[s * 13.6, -24], [s * 11, -2]]);
+  line(g, '#aab4c8', 2.6, [[-19.6, -21], [19.6, -21]]); line(g, '#aab4c8', 2.6, [[-16.6, -4], [16.6, -4]]);
+  g.fillStyle = C.ink; box(g, -8, -19, 16, 13.5, 3); g.fillStyle = '#d8f0ff'; box(g, -6.6, -17.6, 13.2, 10.7, 2); // Sichtfenster
+  g.save(); g.beginPath(); g.roundRect(-6.6, -17.6, 13.2, 10.7, 2); g.clip();
+  g.fillStyle = late ? '#ff4f5e' : '#1f86ff'; g.fillRect(-7, -6.9 - 10.7 * k + Math.sin(t / 10) * 0.4, 14, 12); g.restore();
+  if (out) for (const [px, w] of [[-14, 5], [12, 6], [-3, 4]].slice(0, out)) { g.fillStyle = '#f2fbffdd'; oval(g, px, -1, w, 2.4); } // Pfützen
+  g.restore();
+}
 export function gift(g, it, t) {
   if (it.life < 150 && Math.floor(t / 7) % 2) return;
   const y = it.y - 15 + Math.sin(t / 14) * 1.6;

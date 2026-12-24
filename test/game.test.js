@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, step, NO_INPUT, POINTS, HEARTS, MAX_HEARTS, HURRY, FLOOD, WORD, lifeAt, RAIN, RAIN_POINTS, ITEM_POINTS } from '../src/game.js';
+import { newGame, step, NO_INPUT, TUB_POINTS, POINTS, HEARTS, MAX_HEARTS, HURRY, FLOOD, WORD, lifeAt, RAIN, RAIN_POINTS, ITEM_POINTS } from '../src/game.js';
 import { bubble, FULL_LIFE } from '../src/bubbles.js';
 import { crumb, make } from '../src/enemies.js';
 import { POWERS, CHOICES, CHEST_FIRE } from '../src/powers.js';
@@ -208,6 +208,24 @@ test('Verhakte Blasen platzen zusammen, bloßes Berühren reicht nicht', () => {
   g.order = { kinds: ['crumb', 'blot'], at: 0, left: [3, 1], failed: false };
   row(g, 17, [null, 'blot', null]);
   assert.ok(!g.order.failed); assert.ok(g.bubbles.some((b) => b.in[0]?.kind === 'blot'));
+});
+
+test('Waschzuber: zu viele Blasen locken höchstens drei Monster ohne Punkte an, Sparen gibt einen Bonus', () => {
+  const rooms = real.filter((r) => r.tub);
+  assert.equal(rooms.length, 2);
+  for (const r of rooms) assert.ok(!r.climb && !r.order && !r.boss && !BONUS_AFTER.includes(real.indexOf(r)) && r.map[r.tub.y / TILE][r.tub.x / TILE] !== ' ');
+  const room = real.indexOf(rooms[0]), g = newGame(1, { room, god: true });
+  g.giftIn = g.specialIn = 1e9; g.enemies = [{ ...crumb(99, 60, 1), wait: 1e9 }];
+  const blow = (n) => { for (let i = 0; i < n; i++) { g.player.reload = 0; run(g, 1, { blow: true }); g.bubbles = []; } };
+  blow(rooms[0].tub.holds - 1); assert.equal(g.enemies.length, 1);
+  blow(1); assert.equal(g.enemies.length, 2);
+  blow(200); assert.equal(g.enemies.length, 4);
+  const score = g.score, extra = g.enemies.filter((e) => e.extra);
+  g.enemies = []; g.bubbles = [{ ...full(1, g.player.x, g.player.y - 40), in: extra }];
+  const seen = run(g, 30, { jumpEdge: true });
+  assert.ok(seen.includes('pop') && !seen.includes('tubClean')); assert.equal(g.score, score);
+  const h = newGame(1, { room }); h.enemies = [];
+  assert.ok(run(h, 1).includes('tubClean')); assert.equal(h.score, TUB_POINTS);
 });
 
 test('Berührung kostet ein Herz, danach ist man kurz geschützt', () => {

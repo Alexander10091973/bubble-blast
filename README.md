@@ -2,7 +2,7 @@
 
 Buntes Blasen-Plattformspiel für Handy, Tablet und PC. Zwei Welten mit je zehn Räumen und Endgegner, dazu ein Design-Modus zum Testen aller Räume.
 
-- Spielen: `https://alexander10091973.github.io/<Name des Repositorys>/` (sobald GitHub Pages eingeschaltet ist)
+- Spielen: https://alexander10091973.github.io/bubble-crush/
 - Installieren: auf Android im Titelbild **App installieren** oder im Browsermenü **Zum Startbildschirm**, auf dem iPhone in Safari **Teilen → Zum Home-Bildschirm**. Danach läuft es auch offline.
 - Starten am eigenen Rechner: `npm start`, dann http://localhost:8080
 - Tests: `npm test`, darunter ein Bot, der alle Runden spielt

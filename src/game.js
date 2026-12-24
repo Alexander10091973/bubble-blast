@@ -68,7 +68,7 @@ export function step(g, input = NO_INPUT) {
   g.tick++; g.time++;
   for (const k in g.powers) if (--g.powers[k] <= 0) { delete g.powers[k]; emit(g, 'powerEnd', { kind: k }); }
   stepPlayer(g, input);
-  if (!g.powers.frost) for (const e of g.enemies) stepEnemy(e, g.player, () => rnd(g), (q) => ball(g, q.x + q.dir * 9, q.y - 9, q.dir * (q.angry ? 2.4 : 1.8), 0));
+  if (!g.powers.frost) for (const e of g.enemies) stepEnemy(e, g.player, () => rnd(g), (q) => shoot(g, q));
   stepBalls(g);
   stepShots(g);
   stepDrops(g);
@@ -143,6 +143,12 @@ function stepBubbles(g) {
     stepBubble(b);
     if (b.fly && plain(b)) {
       const e = awake(g).find((q) => Math.abs(q.x - b.x) < 18 && Math.abs(q.y - EH / 2 - b.y) < 17);
+      if (e?.armor) { // der Panzer springt ab, die nächste Blase fängt das Wesen
+        e.armor = false; e.stun = 30; e.vx = b.vx * 0.5;
+        burst(g, b);
+        emit(g, 'crack', { x: e.x, y: e.y - 8 });
+        continue;
+      }
       if (e) {
         g.enemies.splice(g.enemies.indexOf(e), 1);
         b.in.push(e); b.fly = 0; b.vx = 0; b.life = FULL_LIFE; b.since = 0;
@@ -366,14 +372,21 @@ function usePower(g, kind) {
   }
 }
 
-/* ---- Matschkugeln ---- */
+/* ---- Matschkugeln und fallende Flammen ---- */
+function shoot(g, e) {
+  if (e.kind === 'ember') { // fällt durch Plattformen, Mauern und Blasen
+    g.balls.push({ id: g.nextId++, kind: 'flame', x: e.x, y: e.y - 4, vx: 0, vy: e.angry ? 2 : 1.5, life: 300 });
+    emit(g, 'flame', { x: e.x, y: e.y });
+  } else ball(g, e.x + e.dir * 9, e.y - 9, e.dir * (e.angry ? 2.4 : 1.8), 0);
+}
 function ball(g, x, y, vx, vy) { g.balls.push({ id: g.nextId++, x, y, vx, vy, life: 300 }); emit(g, 'spit', { x, y }); }
 function stepBalls(g) {
   const p = g.player;
   if (!g.powers.frost) for (const q of g.balls) {
     q.x += q.vx; q.y += q.vy; q.life--;
-    if (tileAt(Math.floor(q.x / TILE), Math.floor(q.y / TILE)) === '#' || q.y > H || q.y < 0) q.life = 0;
-    const b = g.bubbles.find((o) => !o.dead && plain(o) && Math.hypot(o.x - q.x, o.y - q.y) < radius(o) + 3);
+    const ghost = q.kind === 'flame';
+    if ((!ghost && tileAt(Math.floor(q.x / TILE), Math.floor(q.y / TILE)) === '#') || q.y > H + 10 || q.y < 0) q.life = 0;
+    const b = !ghost && g.bubbles.find((o) => !o.dead && plain(o) && Math.hypot(o.x - q.x, o.y - q.y) < radius(o) + 3);
     if (b) { q.life = 0; burst(g, b); } // Blasen fangen Matsch ab
     else if (q.life > 0 && Math.abs(q.x - p.x) < 10 && Math.abs(q.y - (p.y - PH / 2)) < 12 && !p.safe) { q.life = 0; wound(g, q.x - q.vx * 9); }
   }

@@ -2,9 +2,9 @@
 import { TILE, W, H, tileAt } from './level.js';
 import { move, JUMP } from './physics.js';
 
-export const EW = 15, EH = 16;
+export const EW = 15, EH = 16, EMBER_AIM = 40;
 
-const being = (kind, id, x, dir, wait) => ({ id, kind, x, y: 6, vx: 0, vy: 0, dir, wait, angry: false, ground: false, t: 0, rest: 30 });
+const being = (kind, id, x, dir, wait) => ({ id, kind, x, y: 6, vx: 0, vy: 0, dir, wait, angry: false, ground: false, t: 0, rest: 30, ...(KINDS[kind].armor && { armor: true }) });
 export const make = (kind, id, x, dir, wait = 0) => being(kind, id, x, dir, wait);
 export const crumb = (...a) => make('crumb', ...a);
 
@@ -14,9 +14,10 @@ export function platformAbove(x, y) {
   return false;
 }
 
-/* letter: Zeichen in den Raumkarten. step(e, player, rnd, above, spit): above = Spieler ist höher und erreichbar, spit(e) spuckt. */
+/* name, text: für die Hilfe. letter: Zeichen in den Raumkarten. armor: die erste Blase knackt nur den Panzer.
+   step(e, player, rnd, above, spit): above = Spieler ist höher und erreichbar, spit(e) spuckt. */
 export const KINDS = {
-  crumb: { letter: 'K', step(e, player, rnd, above) { // läuft und springt gelegentlich hinauf
+  crumb: { letter: 'K', name: 'Krümel', text: 'läuft herum und springt', step(e, player, rnd, above) { // läuft und springt gelegentlich hinauf
     if (e.ground) {
       if (above && rnd() < (e.angry ? 0.035 : 0.014)) e.vy = -JUMP;
       else if (rnd() < 0.004) e.dir *= -1;
@@ -25,7 +26,7 @@ export const KINDS = {
     e.vx = e.dir * (e.ground || e.vy < 0 ? speed : speed * 0.6);
     walk(e);
   } },
-  blot: { letter: 'B', step(e, player, rnd, above) { // hockt, dann ein Satz in Richtung Spieler
+  blot: { letter: 'B', name: 'Klecks', text: 'macht große Sätze auf dich zu', step(e, player, rnd, above) { // hockt, dann ein Satz in Richtung Spieler
     if (e.ground) {
       e.vx = 0;
       if (--e.rest <= 0) {
@@ -37,7 +38,7 @@ export const KINDS = {
     }
     walk(e);
   } },
-  spitter: { letter: 'S', step(e, player, rnd, above, spit) { // bleibt stehen, holt Luft und spuckt Matsch
+  spitter: { letter: 'S', name: 'Spucker', text: 'bleibt stehen und spuckt Matsch, Blasen fangen ihn ab', step(e, player, rnd, above, spit) { // bleibt stehen, holt Luft und spuckt Matsch
     if (e.aim > 0) {
       e.vx = 0;
       if (--e.aim === 0) { spit(e); e.rest = (e.angry ? 80 : 150) + Math.floor(rnd() * 60); }
@@ -48,7 +49,7 @@ export const KINDS = {
     }
     walk(e);
   } },
-  fluff: { letter: 'F', step(e) { // schwebt schräg durch den Raum und prallt überall ab
+  fluff: { letter: 'F', name: 'Fluse', text: 'fliegt schräg durch den Raum', step(e) { // schwebt schräg durch den Raum und prallt überall ab
     const v = e.angry ? 1.15 : 0.65, solid = (y) => tileAt(Math.floor(e.x / TILE), Math.floor(y / TILE)) !== ' ';
     e.up ??= 1;
     e.vx = e.dir * v; e.vy = -e.up * v * 0.8;
@@ -62,6 +63,26 @@ export const KINDS = {
     else if (y > H - 4) e.up = 1;
     else if (solid(edge(y)) && !solid(edge(e.y))) e.up *= -1;
     else e.y = y;
+  } },
+  ember: { letter: 'G', name: 'Glutkopf', text: 'lodert auf und lässt eine Flamme fallen, die durch alles hindurchgeht', step(e, player, rnd, above, spit) {
+    if (e.aim > 0) {
+      e.vx = 0;
+      if (--e.aim === 0) { spit(e); e.rest = (e.angry ? 70 : 150) + Math.floor(rnd() * 60); }
+    } else {
+      e.vx = e.dir * (e.angry ? 0.9 : 0.5);
+      if (e.ground && --e.rest <= 0) e.aim = EMBER_AIM;
+      else if (e.ground && above && rnd() < 0.01) e.vy = -JUMP;
+    }
+    walk(e);
+  } },
+  shell: { letter: 'P', armor: true, name: 'Panzerling', text: 'braucht zwei Blasen: Die erste knackt den Panzer, die zweite fängt ihn', step(e, player, rnd, above) {
+    if (e.stun > 0) { e.stun--; e.vx *= 0.85; walk(e); return; }
+    if (e.ground) {
+      if (above && rnd() < (e.angry ? 0.03 : 0.01)) e.vy = -JUMP;
+      else if (rnd() < 0.004) e.dir *= -1;
+    }
+    e.vx = e.dir * (e.angry ? 0.95 : e.armor ? 0.45 : 0.7);
+    walk(e);
   } },
 };
 function walk(e) {

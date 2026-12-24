@@ -1,6 +1,7 @@
 # Bubble Crush
 
-Buntes Blasen-Plattformspiel für Handy, Tablet und PC. Zwei Welten mit je zehn Räumen und Endgegner, dazu ein Design-Modus zum Testen aller Räume.
+Buntes Blasen-Plattformspiel für Handy, Tablet und PC. Zwei Welten mit je zehn Räumen und Endgegner.
+Zum Testen aller Räume gibt es einen Design-Modus: siebenmal schnell auf den Titel tippen, dann erscheint sein Knopf auf diesem Gerät.
 
 - Spielen: https://alexander10091973.github.io/bubble-crush/
 - Installieren: auf Android im Titelbild **App installieren** (APK) oder im Browsermenü **Zum Startbildschirm**, auf dem iPhone in Safari **Teilen → Zum Home-Bildschirm**. Danach läuft es auch offline.

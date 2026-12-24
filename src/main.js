@@ -2,6 +2,7 @@
 import { newGame, step, HURRY, lifeAt, W, H, HEARTS, NO_INPUT, VERSION } from './game.js';
 import { ROOMS, WORLDS, PER_WORLD, roomOf } from './level.js';
 import { POWERS } from './powers.js';
+import { KINDS, make } from './enemies.js';
 import { createInput } from './input.js';
 import { botInput } from './bot.js';
 import * as art from './art.js';
@@ -12,7 +13,7 @@ import { platform, findUpdate, apkUrl } from './install.js';
 const $ = (id) => document.getElementById(id);
 const stage = $('stage'), ctx = stage.getContext('2d', { alpha: false });
 const KEY = 'seifenwerk'; // alter Arbeitstitel; bleibt, damit gespeicherte Fortschritte erhalten sind
-const store = { size: 100, swap: false, sound: true, music: true, vib: true, spring: false, best: 0, tips: 0, open: 1, god: true };
+const store = { size: 100, swap: false, sound: true, music: true, vib: true, spring: false, design: false, best: 0, tips: 0, open: 1, god: true };
 try { Object.assign(store, JSON.parse(localStorage.getItem(KEY)) ?? {}); } catch { /* kein Speicher: Startwerte */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* geht auch ohne */ } };
 
@@ -160,6 +161,7 @@ function react(ev) {
     }
   }
   if (ev.type === 'hurry') { sparks.text(W / 2, 92, 'Beeil dich!', true, 130); sparks.text(W / 2, 110, 'Alle sind jetzt wütend und schneller', false, 130); if (real) buzz(120); }
+  if (ev.type === 'crack') { sparks.burst(ev.x, ev.y, 12, 8, ['#1fd0c8', '#b4fff4', '#ffd93b']); sparks.text(ev.x, ev.y - 14, 'Knack!', false); if (real) buzz(25); }
   if (ev.type === 'letter') sparks.text(ev.x, ev.y - 12, ev.letter, true);
   if (ev.type === 'word') { sparks.text(W / 2, 92, 'SAUBER!', true, 110); sparks.text(W / 2, 110, `Extraherz und ${ev.points.toLocaleString('de-DE')} Punkte`, false, 110); }
   if (ev.type === 'life') { sparks.text(W / 2, 140, 'Extraherz!', true, 110); sparks.text(W / 2, 156, `für ${ev.points.toLocaleString('de-DE')} Punkte`, false, 110); sparks.burst(game.player.x, game.player.y - 14, 16, 10, ['#ff3d64', '#ffffff', '#ffd93b']); if (real) buzz(60); }
@@ -229,6 +231,15 @@ $('openDesign').onclick = () => {
   });
   $('design').hidden = false;
 };
+// Der Design-Modus ist nur zum Testen da: siebenmal schnell auf den Titel tippen zeigt oder versteckt den Knopf auf diesem Gerät.
+let taps = 0, lastTap = 0;
+$('openDesign').hidden = !store.design;
+$('title').querySelector('h1').onclick = (e) => {
+  taps = e.timeStamp - lastTap < 1200 ? taps + 1 : 1; lastTap = e.timeStamp;
+  if (taps < 7) return;
+  taps = 0; store.design = !store.design; save();
+  $('openDesign').hidden = !store.design;
+};
 $('closeDesign').onclick = () => { $('design').hidden = true; };
 $('nextRoom').onclick = () => test((game.room + 1) % ROOMS.length);
 $('prevRoom').onclick = () => test((game.room + ROOMS.length - 1) % ROOMS.length);
@@ -254,6 +265,13 @@ for (const [kind, p] of Object.entries(POWERS)) { // Liste der Werkzeuge in der 
   name.textContent = p.name;
   li.append(cv, name, ` ${p.text}${p.ticks ? `, ${p.ticks / 60} Sekunden` : ''}.`);
   $('powers').append(li);
+}
+for (const [kind, k] of Object.entries(KINDS)) { // und der Monster
+  const li = document.createElement('li'), cv = document.createElement('canvas'), name = document.createElement('b'), g = cv.getContext('2d');
+  cv.width = cv.height = 88; g.scale(2.7, 2.7); art.drawBeing(g, { ...make(kind, 1, 15, 1), y: 30, ground: true }, 9);
+  name.textContent = k.name;
+  li.append(cv, name, ` ${k.text}.`);
+  $('monsters').append(li);
 }
 addEventListener('resize', layout);
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') openPause(); });

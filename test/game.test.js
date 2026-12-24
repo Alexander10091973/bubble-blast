@@ -315,6 +315,29 @@ test('Spucker spuckt Matsch: er verletzt, Blasen fangen ihn ab, der Design-Modus
   assert.equal(shoot(true, false), HEARTS);
 });
 
+test('Glutkopf: die Flamme fällt durch Plattformen und Blasen und verletzt', () => {
+  const g = empty(); g.player.safe = 0; // steht unter der Plattform in der Mitte
+  g.enemies.push({ ...make('ember', 70, 160, 1), y: 80, rest: 1 });
+  let warned = 0;
+  for (let i = 0; i < 200 && g.player.hearts === HEARTS; i++) {
+    g.bubbles = [{ ...bubble(5, 160, 130, 0), fly: 0 }];
+    Object.assign(g.enemies[1], { x: 160, y: 80 }); warned += g.enemies[1].aim > 0 && !g.balls.length; step(g);
+    assert.equal(g.bubbles.length, 1);
+  }
+  assert.equal(g.player.hearts, HEARTS - 1);
+  assert.ok(warned >= 30, 'kündigt sich an');
+});
+
+test('Panzerling: erste Blase knackt den Panzer, zweite fängt ihn', () => {
+  const g = empty(), hit = () => { g.bubbles = [bubble(g.nextId++, g.enemies[1].x, g.enemies[1].y - 8, 1)]; return run(g, 1); };
+  g.enemies.push({ ...make('shell', 70, 240, -1), y: 224 });
+  const first = hit();
+  assert.ok(first.includes('crack') && !first.includes('catch'));
+  assert.equal(g.enemies.length, 2);
+  assert.ok(hit().includes('catch'));
+  assert.equal(g.enemies.length, 1);
+});
+
 test('Schirm trägt zwei Räume weiter, der Rohrkönig beendet das Spiel', () => {
   let g = empty(4); gift(g, 'umbrella'); run(g, 90);
   assert.equal(g.room, 6); assert.equal(g.bonus, false);

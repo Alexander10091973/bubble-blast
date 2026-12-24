@@ -40,7 +40,7 @@ h1{font-size:clamp(36px,9vmin,52px)}h2{font-size:32px}
 .note{margin:4px 0 10px;color:#5f4a78}
 ol{margin:0 0 10px;padding-left:1.3em}li{margin:3px 0}
 #help{align-items:start}#help p{margin:8px 0}#help h2{font-size:26px;margin-top:4px}
-#powers{list-style:none;margin:0;padding:0}#powers li{display:block;min-height:48px;padding-left:56px;position:relative;margin:6px 0}#powers canvas{position:absolute;left:0;top:0;width:44px;height:44px}#powers b{display:block}
+#powers,#monsters{list-style:none;margin:0;padding:0}#powers li,#monsters li{display:block;min-height:48px;padding-left:56px;position:relative;margin:6px 0}#powers canvas,#monsters canvas{position:absolute;left:0;top:0;width:44px;height:44px}#powers b,#monsters b{display:block}
 #designBox p{margin:6px 0}#design,#pause{align-items:safe center}#design .card{width:min(100%,900px)}#designList{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:8px}#designList h3{grid-column:1/-1;margin:8px 0 0;font-size:18px}#designList button{padding:5px;border-radius:14px;display:block;text-align:left;font-size:14px;line-height:1.3;min-height:0}#designList canvas{width:100%;display:block;border-radius:9px;margin-bottom:4px}
 #getPower{display:flex;flex-wrap:wrap;gap:4px}#getPower button{padding:0;border:0;width:46px}#getPower canvas{width:44px;height:44px;display:block}
 #roomList{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}#roomList button{padding:0;min-height:52px;font-size:20px;border-radius:16px}#roomList button:disabled{opacity:.35;cursor:default}
@@ -49,3 +49,4 @@ ol{margin:0 0 10px;padding-left:1.3em}li{margin:3px 0}
 label{display:flex;align-items:center;gap:10px;min-height:44px}
 input[type=checkbox]{width:24px;height:24px;accent-color:#8a4dff}input[type=range]{flex:1;accent-color:#8a4dff;height:32px}
 @media(max-height:430px){.card{width:min(100%,600px);padding:14px 22px}.note{margin-bottom:4px}ol{margin-bottom:4px;font-size:15px}label{min-height:38px}#keys{margin-bottom:4px}.row{margin-top:8px}}
+#title h1{user-select:none;-webkit-user-select:none;touch-action:manipulation}

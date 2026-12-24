@@ -1,6 +1,7 @@
 // Grafik, vollständig gezeichnet. Alle Maße in Spieleinheiten (Raum: 320 x 240).
 import { TILE, COLS, ROWS, W, H, tileAt, useRoom } from './level.js';
 import { radius, WARN } from './bubbles.js';
+import { EMBER_AIM } from './enemies.js';
 import { bossRadius, FOAM_NEED } from './boss.js';
 
 const TAU = Math.PI * 2, SIZE = 1.36; // Figuren und Gegenstände, größer als ihr Zeichenmaß
@@ -188,7 +189,38 @@ BODY.spitter = (g, e, t) => { // blauer Frosch mit Rohrmaul, bläst sich vor dem
   if (e.angry) { line(g, C.ink, 1.3, [[-6, -16.4], [-1.4, -14.8]]); line(g, C.ink, 1.3, [[7, -16.4], [2.6, -14.8]]); }
   g.restore();
 };
-export function drawBall(g, q, t) { g.fillStyle = '#5b1286'; oval(g, q.x, q.y, 5.6, 5.6); g.fillStyle = '#9a4fd6'; oval(g, q.x - 1 + Math.sin(t / 3), q.y - 1.6, 2.8, 2.2); }
+BODY.ember = (g, e, t) => { // Kohle mit Flammenschopf, lodert vor dem Fallenlassen hoch auf
+  const [a, b, c] = skin(e, ['#3b4a86', '#7f93dd', '#222c57']), s = Math.sin((t + e.id * 11) / 7), k = 1 + (e.aim ? (EMBER_AIM - e.aim) / EMBER_AIM * 0.55 : 0) + Math.sin(t / 3 + e.id) * 0.07;
+  g.save(); g.translate(0, -10); g.scale(1, k);
+  g.fillStyle = '#ff6a1f'; g.beginPath(); g.moveTo(-6.6, 0); g.quadraticCurveTo(-8.5, -5, -4.5, -8.5); g.quadraticCurveTo(-4, -6, -2.4, -5.6); g.quadraticCurveTo(-2, -10, 1.5, -12); g.quadraticCurveTo(1.4, -8, 3.6, -6); g.quadraticCurveTo(4.6, -7, 4.8, -9); g.quadraticCurveTo(8.6, -4, 6.6, 0); g.fill();
+  g.fillStyle = '#ffe14d'; g.beginPath(); g.moveTo(-4, 0); g.quadraticCurveTo(-3, -4, -1, -5); g.quadraticCurveTo(1, -8, 1.4, -5); g.quadraticCurveTo(4, -3, 4, 0); g.fill();
+  g.restore();
+  g.fillStyle = c; oval(g, -3.4 + s, -1, 2.8, 1.5); oval(g, 3.4 - s, -1, 2.8, 1.5);
+  g.fillStyle = a; oval(g, 0, -6.6, 7.8, 6.2); g.fillStyle = b; oval(g, -3.4, -9.4, 2.8, 1.5, -0.5);
+  if (e.aim) { g.fillStyle = '#ffd766'; oval(g, 0, -1.6, 4.6, 1.8); }
+  face(g, e, 1.4, -7.2);
+};
+BODY.shell = (g, e, t) => { // rosa Käfer im türkisen Panzer mit Helm; ohne Panzer nur noch Splitter
+  const [a, b, c] = skin(e, ['#ff6fb5', '#ffb3d9', '#c23a80']), s = Math.sin((t + e.id * 13) / (e.angry ? 4 : 8));
+  g.save(); if (e.stun) g.rotate(Math.sin(t) * 0.14);
+  g.fillStyle = c; oval(g, -4 + s, -1, 2.8, 1.5); oval(g, 4 - s, -1, 2.8, 1.5);
+  g.fillStyle = a; oval(g, 0, -7, 7.2, 6.6);
+  if (e.armor) {
+    g.fillStyle = '#0b8f94'; oval(g, 0, -9.4, 9.2, 8.2); g.fillStyle = '#1fd0c8'; oval(g, 0, -10, 8.4, 7.4);
+    g.fillStyle = '#b4fff4'; oval(g, -3.4, -14, 3, 1.7, -0.5);
+    g.fillStyle = a; oval(g, 1.6, -6.8, 6.4, 4.7);
+    g.fillStyle = '#ffd93b'; box(g, -8.6, -4, 17.2, 2.6, 1.3); oval(g, 0, -17.2, 2, 2);
+  } else {
+    g.fillStyle = b; oval(g, -2, -11.4, 3.4, 1.7, -0.3);
+    g.fillStyle = '#1fd0c8'; g.beginPath(); g.moveTo(-7.4, -7); g.lineTo(-8.4, -11.500); g.lineTo(-5.4, -10); g.lineTo(-4.6, -13.4); g.lineTo(-2.4, -10.8); g.lineTo(-4.4, -7.6); g.fill();
+  }
+  face(g, e, 1.6, -7);
+  g.restore();
+};
+export function drawBall(g, q, t) {
+  if (q.kind === 'flame') { g.save(); g.translate(q.x, q.y); g.fillStyle = '#ffb02e66'; oval(g, 0, -7, 5, 11); g.scale(1.35 + Math.sin(t / 3) * 0.1, 1.5); ICON.steam(g); g.restore(); return; }
+  g.fillStyle = '#5b1286'; oval(g, q.x, q.y, 5.6, 5.6); g.fillStyle = '#9a4fd6'; oval(g, q.x - 1 + Math.sin(t / 3), q.y - 1.6, 2.8, 2.2);
+}
 
 export function drawBeing(g, e, t, panic = 0, ice = false) {
   if (ice) t = 0;

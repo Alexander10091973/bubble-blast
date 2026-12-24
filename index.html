@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Bubble Crush</title>
-<meta name="claude:search" content="Bubble Crush, ein Blasen-Plattformspiel mit zwanzig bunten Räumen, zwei Endgegnern, Musik und einem Design-Modus zum Testen aller Räume. Ein Otter fängt Schmutzmonster in Seifenblasen, lässt gefüllte Blasen verschmelzen und zerplatzen, klettert auf leeren Blasen und sammelt Werkzeuge mit Superkräften. Bubble platformer, arcade game mit Touch-Steuerung, Tastatur und Gamepad.">
+<meta name="claude:search" content="Bubble Crush, ein Blasen-Plattformspiel mit zwanzig bunten Räumen, zwei Endgegnern und Musik. Ein Otter fängt Schmutzmonster in Seifenblasen, lässt gefüllte Blasen verschmelzen und zerplatzen, klettert auf leeren Blasen und sammelt Werkzeuge mit Superkräften. Bubble platformer, arcade game mit Touch-Steuerung, Tastatur und Gamepad.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#b51f66">
 <link rel="manifest" href="manifest.webmanifest">
@@ -38,7 +38,7 @@
       <li>Leere Blasen sind Trampoline: Halte Springen gedrückt.</li>
     </ol>
     <p id="keys"></p>
-    <div class="row"><button id="start" class="main">Spielen</button><button id="openRooms">Räume</button><button id="openHelp">Hilfe</button><button id="openSet">Einstellungen</button><button id="openDesign">Design-Modus</button><button id="install" hidden>App installieren</button></div>
+    <div class="row"><button id="start" class="main">Spielen</button><button id="openRooms">Räume</button><button id="openHelp">Hilfe</button><button id="openSet">Einstellungen</button><button id="openDesign" hidden>Design-Modus</button><button id="install" hidden>App installieren</button></div>
   </div>
 </div>
 <div class="panel" id="pause" hidden>
@@ -107,6 +107,8 @@
     <p>Weiße Pfeile zeigen die Luftströmung. Sie trägt alle Blasen mit, so sammeln sie sich an einer Stelle.</p>
     <p>Nach 45 Sekunden werden alle Monster wütend, später steigt Schmutzwasser. Ein Treffer beruhigt sie wieder.</p>
     <p>Schaffst du Raum 5 oder 15 ohne Treffer, öffnet sich ein Geheimraum.</p>
+    <h2>Monster</h2>
+    <ul id="monsters"></ul>
     <h2>Werkzeuge</h2>
     <p>Etwa alle 15 Sekunden erscheint eines. Räumst du mehrere Monster auf einmal weg, kommt es sofort.</p>
     <ul id="powers"></ul>

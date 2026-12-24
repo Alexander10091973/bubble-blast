@@ -58,3 +58,12 @@ input:not([type]){flex:1;min-width:0;height:46px;padding:0 14px;border:2px solid
 #topList .place{font-weight:800;text-align:right}#topList .who{overflow-wrap:anywhere}#topList .points{font-weight:800;font-variant-numeric:tabular-nums;text-align:right}
 #topList small{grid-column:2/4;font-size:14px;color:#5f4a78}#topList .me small{color:var(--ink)}
 #kept{margin:12px 0 0}
+
+#powerBtn{position:fixed;padding:0;min-height:0;border:3px solid var(--cream);border-radius:50%;width:calc(58px*var(--k));height:calc(58px*var(--k));background:#8a4dff;color:var(--cream);font-size:13px;transform:translate(-50%,-50%)}
+#powerBtn canvas{width:72%;height:72%;display:block;margin:auto}
+#powerBtn span{position:absolute;left:50%;top:100%;transform:translate(-50%,-55%);padding:2px 7px;border-radius:9px;background:var(--ink)}
+#powerBtn.glow{animation:glow .7s infinite alternate}@keyframes glow{to{box-shadow:0 0 0 7px #ffd93bcc}}
+#choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}#choices button{height:auto;padding:10px 8px;border-radius:18px;background:#fff;display:grid;justify-items:center;align-content:start;gap:6px}#choices canvas{width:60px;height:60px}#choices small{font:600 14px/1.25 Nunito,system-ui,sans-serif}#choices button.on{background:#ffe88a}
+#pickNote:empty{display:none}#pickNote{margin:10px 0 0}
+@media(max-height:430px){#choices{grid-template-columns:repeat(4,1fr)}#choices canvas{width:46px;height:46px}}
+@media(prefers-reduced-motion:reduce){#powerBtn.glow{animation:none;box-shadow:0 0 0 5px #ffd93bcc}}

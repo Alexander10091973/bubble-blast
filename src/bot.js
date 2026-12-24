@@ -21,6 +21,8 @@ const ladder = (y) => Array.from({ length: COLS - 2 }, (_, i) => (i + 1) * TILE 
 export function botInput(g) {
   useRoom(roomOf(g));
   const p = g.player, out = { left: false, right: false, jump: !g.player.ground, blow: false, jumpEdge: false, blowEdge: false, auto: false };
+  if (g.choosing) return { ...out, pick: 'reach' };
+  if (g.held && g.bosses.length) out.powerEdge = true;
   const go = (d) => { if (d > 0) out.right = true; else if (d < 0) out.left = true; };
   const near = (list, dy) => list.reduce((best, q) => {
     const d = Math.abs(q.x - p.x) + 1.6 * Math.abs(q.y + dy - p.y);

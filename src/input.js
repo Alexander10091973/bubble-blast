@@ -1,7 +1,7 @@
-// Eingabe von Touch, Tastatur und Gamepad, zusammengeführt zu: laufen, springen, pusten.
+// Eingabe von Touch, Tastatur und Gamepad, zusammengeführt zu: laufen, springen, pusten, Kraft auslösen.
 const KEYS = {
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  KeyW: 'jump', ArrowUp: 'jump', Space: 'blow', Enter: 'blow',
+  KeyW: 'jump', ArrowUp: 'jump', Space: 'blow', Enter: 'blow', KeyE: 'power',
 };
 const DEAD = 9, REACH = 40;
 
@@ -9,9 +9,9 @@ const DEAD = 9, REACH = 40;
 export const nearerPad = (x, y, jump, blow) =>
   Math.hypot(x - jump.x, y - jump.y) - jump.r <= Math.hypot(x - blow.x, y - blow.y) - blow.r ? 'jump' : 'blow';
 
-export function createInput({ layer, stick, padJump, padBlow, onDevice, onPause }) {
-  const keys = new Set(), touches = new Map(), edge = { jump: false, blow: false };
-  let pads = null, swap = false, active = false, held = { jump: false, blow: false }, padPause = false;
+export function createInput({ layer, stick, padJump, padBlow, onDevice, onPause, onMenu }) {
+  const keys = new Set(), touches = new Map(), edge = { jump: false, blow: false, power: false };
+  let pads = null, swap = false, active = false, held = {}, padPause = false;
 
   const show = () => {
     const s = [...touches.values()].find((t) => t.role === 'stick');
@@ -21,13 +21,14 @@ export function createInput({ layer, stick, padJump, padBlow, onDevice, onPause 
     const on = (r) => [...touches.values()].some((t) => t.role === r);
     padJump.classList.toggle('on', on('jump')); padBlow.classList.toggle('on', on('blow'));
   };
-  const clear = () => { keys.clear(); touches.clear(); edge.jump = edge.blow = false; held = { jump: false, blow: false }; show(); };
+  const clear = () => { keys.clear(); touches.clear(); edge.jump = edge.blow = edge.power = false; held = {}; show(); };
 
   layer.addEventListener('pointerdown', (e) => {
     if (!active || !pads || e.pointerType === 'mouse') return;
     e.preventDefault();
     const x = e.clientX, y = e.clientY, stickSide = (x < innerWidth / 2) !== swap;
-    const role = stickSide ? 'stick' : nearerPad(x, y, pads.jump, pads.blow);
+    const power = pads.power && Math.hypot(x - pads.power.x, y - pads.power.y) < pads.power.r + 5; // eng, damit man sie nicht aus Versehen auslöst
+    const role = power ? 'power' : stickSide ? 'stick' : nearerPad(x, y, pads.jump, pads.blow);
     if (role === 'stick' && [...touches.values()].some((t) => t.role === 'stick')) return;
     touches.set(e.pointerId, { role, x, y, ox: x, oy: y });
     if (role !== 'stick') edge[role] = true;
@@ -40,7 +41,7 @@ export function createInput({ layer, stick, padJump, padBlow, onDevice, onPause 
     if (t.role === 'stick') { // der Stick wandert mit, so greift ein Richtungswechsel sofort
       if (t.x - t.ox > REACH) t.ox = t.x - REACH;
       if (t.ox - t.x > REACH) t.ox = t.x + REACH;
-    } else {
+    } else if (t.role !== 'power') {
       const role = nearerPad(t.x, t.y, pads.jump, pads.blow);
       if (role !== t.role) { t.role = role; edge[role] = true; }
     }
@@ -66,14 +67,14 @@ export function createInput({ layer, stick, padJump, padBlow, onDevice, onPause 
   addEventListener('blur', clear);
 
   function gamepad() {
-    const out = { left: false, right: false, jump: false, blow: false };
+    const out = { left: false, right: false, jump: false, blow: false, power: false };
     let pause = false, list = [];
     try { list = navigator.getGamepads?.() ?? []; } catch { /* im Rahmen gesperrt */ }
     for (const p of list) {
       if (!p) continue;
       const b = (i) => !!p.buttons[i]?.pressed;
       out.left ||= p.axes[0] < -0.35 || b(14); out.right ||= p.axes[0] > 0.35 || b(15);
-      out.jump ||= b(0); out.blow ||= b(2) || b(1); pause ||= b(9);
+      out.jump ||= b(0); out.blow ||= b(2) || b(1); out.power ||= b(3); pause ||= b(9);
     }
     if (pause && !padPause) onPause();
     padPause = pause;
@@ -82,25 +83,27 @@ export function createInput({ layer, stick, padJump, padBlow, onDevice, onPause 
 
   return {
     clear,
+    /** Der Kraftknopf wurde mit der Maus gedrückt. */
+    power() { if (active) edge.power = true; },
     setActive(v) { active = v; clear(); },
     setPads(p, swapped) { pads = p; swap = swapped; show(); },
     /** Einmal pro Bild abfragen, auch in Menüs (Start-Taste am Gamepad). */
     poll() {
       const g = gamepad();
-      if (!active) { held = g; return; }
-      for (const k of ['jump', 'blow']) if (g[k] && !held[k]) { edge[k] = true; onDevice('keys'); }
+      if (!active) { for (const k of ['left', 'right', 'jump']) if (g[k] && held[k] === false) onMenu(k); held = g; return; }
+      for (const k of ['jump', 'blow', 'power']) if (g[k] && !held[k]) { edge[k] = true; onDevice('keys'); }
       held = g;
     },
     /** Aktueller Stand; ein kurzer Druck geht bis zur nächsten Abfrage nicht verloren. */
     read() {
-      const out = { left: held.left, right: held.right, jump: held.jump, blow: held.blow, jumpEdge: edge.jump, blowEdge: edge.blow };
+      const out = { left: !!held.left, right: !!held.right, jump: !!held.jump, blow: !!held.blow, jumpEdge: edge.jump, blowEdge: edge.blow, powerEdge: edge.power };
       for (const c of keys) out[KEYS[c]] = true;
       for (const t of touches.values()) {
         if (t.role !== 'stick') out[t.role] = true;
         else if (t.x - t.ox > DEAD) out.right = true;
         else if (t.ox - t.x > DEAD) out.left = true;
       }
-      edge.jump = edge.blow = false;
+      edge.jump = edge.blow = edge.power = false;
       return out;
     },
   };

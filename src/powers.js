@@ -15,7 +15,10 @@ export const POWERS = {
   storm: { name: 'Gewitterlampe', text: 'Ein Blitz trifft jedes freie Wesen', ticks: 0, from: 6 },
   potion: { name: 'Zaubertrank', text: 'Es regnet Schätze, sammle alle für 1.000 extra', ticks: 0, from: 7 },
   lantern: { name: 'Wunderlaterne', text: 'Schaumdüse, Große Reichweite und Flinke Pfoten zugleich', ticks: 0, from: 8 },
+  spring: { name: 'Sprungfedern', text: 'Viel höher und weiter springen', ticks: 1200, from: Infinity }, // gibt es nur in der Schatztruhe
 };
+/** Aus der Schatztruhe sucht man sich eine Kraft aus, hebt sie auf und löst sie per Knopf aus. Sie gilt für den ganzen Raum, Feuer hat feste Schüsse. */
+export const CHOICES = ['paws', 'spring', 'reach', 'fire'], WHOLE_ROOM = 1e7, CHEST_FIRE = 6;
 export const GIFT_EVERY = 900, GIFT_LIFE = 720;
 
 /** Gemischt ohne Wiederholung. Neues in diesem Raum kommt zuerst, im allerersten Raum die Schaumdüse. */

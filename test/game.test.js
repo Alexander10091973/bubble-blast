@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { newGame, step, NO_INPUT, POINTS, HEARTS, MAX_HEARTS, HURRY, FLOOD, WORD, lifeAt, RAIN, RAIN_POINTS, ITEM_POINTS } from '../src/game.js';
 import { bubble, FULL_LIFE } from '../src/bubbles.js';
 import { crumb, make } from '../src/enemies.js';
-import { POWERS } from '../src/powers.js';
+import { POWERS, CHOICES, CHEST_FIRE } from '../src/powers.js';
 import { ROOMS, BONUS, BONUS_AFTER, PER_WORLD, WORLDS, ROWS, COLS, H, TILE, find, useRoom } from '../src/level.js';
 import { move, JUMP } from '../src/physics.js';
 import { botInput } from '../src/bot.js';
@@ -166,11 +166,34 @@ test('Farbaufgabe: richtige Reihenfolge gibt die Truhe, falsche nur keinen Lohn'
   assert.equal(good.phase, 'clear');
   Object.assign(good.player, { x: good.gifts[0].x, y: good.gifts[0].y });
   assert.ok(run(good, 2).includes('chestOpen'));
-  assert.equal(good.player.hearts, 3); assert.ok(good.items.length >= RAIN);
+  assert.equal(good.player.hearts, 2); assert.ok(good.items.length >= RAIN && good.choosing); // kein Extraherz, dafür eine Kraft
   const bad = start();
   assert.ok(without(bad, 'crumb', 1).includes('orderFail'));
   without(bad, 'blot'); assert.ok(!without(bad, 'crumb').includes('chest'));
   assert.equal(bad.phase, 'clear'); assert.equal(bad.gifts.length, 0); // geschafft ist der Raum trotzdem
+});
+
+test('Kraft aus der Truhe: aussuchen, aufheben, auslösen, gilt genau einen Raum', () => {
+  const g = empty(4), tick = g.tick;
+  g.choosing = true;
+  run(g, 5, { powerEdge: true }); step(g, { ...NO_INPUT, pick: 'quatsch' });
+  assert.ok(g.choosing && g.tick === tick, 'alles steht still, bis gewählt ist');
+  step(g, { ...NO_INPUT, pick: 'reach' });
+  assert.ok(!g.choosing && g.held === 'reach' && !g.powers.reach);
+  g.phase = 'clear'; g.timer = 1; g.hurt = true; step(g, { ...NO_INPUT, powerEdge: true });
+  assert.equal(g.room, 5); assert.equal(g.held, 'reach', 'im geräumten Raum verpufft sie nicht'); assert.equal(g.entry.held, 'reach');
+  step(g, { ...NO_INPUT, powerEdge: true });
+  assert.equal(g.held, '');
+  g.enemies = [{ ...crumb(99, 60, 1), wait: 1e9 }]; g.god = true;
+  run(g, 5000); assert.ok(g.powers.reach > 0, 'hält den ganzen Raum');
+  g.phase = 'clear'; g.timer = 1; run(g, 1);
+  assert.equal(g.room, 6); assert.ok(!g.powers.reach);
+  for (const held of CHOICES) {
+    const q = newGame(2, { room: 6, held }); step(q, { ...NO_INPUT, powerEdge: true });
+    assert.ok(held === 'fire' ? q.player.fire === CHEST_FIRE : q.powers[held]);
+  }
+  const top = (held) => { const q = empty(); q.held = held; step(q, { ...NO_INPUT, powerEdge: true, jumpEdge: true }); let y = 999; for (let i = 0; i < 40; i++) { step(q); y = Math.min(y, q.player.y); } return y; };
+  assert.ok(top('spring') < top('') - 20);
 });
 
 test('Berührung kostet ein Herz, danach ist man kurz geschützt', () => {
@@ -200,7 +223,7 @@ test('Jeder Raum bringt neue Werkzeuge, zuerst die Schaumdüse', () => {
     for (const k of kinds) assert.ok(POWERS[k].from <= room + 1);
     seen.push(...kinds);
   }
-  assert.equal(new Set(seen).size, Object.keys(POWERS).length);
+  assert.equal(new Set(seen).size, Object.values(POWERS).filter((p) => p.from <= 50).length); // Sprungfedern nur aus der Truhe
 });
 
 test('Schaumdüse pustet viel schneller und hört wieder auf', () => {

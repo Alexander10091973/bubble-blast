@@ -3,7 +3,7 @@ import { TILE, COLS, ROWS, W, H, ROOMS, BONUS_AFTER, PER_WORLD, roomOf, useRoom,
 import { move, JUMP } from './physics.js';
 import { KINDS, make, stepEnemy, EW, EH } from './enemies.js';
 import { bubble, stepBubble, mingle, radius, MAX_EMPTY, MAX_STREAM, FULL_LIFE } from './bubbles.js';
-import { POWERS, GIFT_EVERY, GIFT_LIFE, nextPower } from './powers.js';
+import { POWERS, CHOICES, WHOLE_ROOM, CHEST_FIRE, GIFT_EVERY, GIFT_LIFE, nextPower } from './powers.js';
 import { FIRE_EVERY, FIRE_SHOTS, FIRE_HIT, BOSSES, newBosses, stepBoss, stepAttack, bossParts, bossRadius, calm, FOAM_NEED, FOG_LIFE, BOSS_HELD, SPIT_EVERY, MAX_HELPERS } from './boss.js';
 
 export const VERSION = 4; // Aufbau des Zustands; ältere Zwischenstände werden verworfen
@@ -18,14 +18,15 @@ const LIFE_AT = [3000, 8000, 15000];
 export const lifeAt = (n) => LIFE_AT[n] ?? LIFE_AT.at(-1) + 10000 * (n - LIFE_AT.length + 1);
 export const HURRY = 2700, FLOOD = 4500, FLOOD_TOP = 100; // nach 45 Sekunden werden alle wütend, nach 75 steigt Schmutzwasser
 const SPEED = 1.35, GRACE = 6, RELOAD = 17, STREAM_RELOAD = 4, ARRIVE = 70, BONUS_TIME = 1200;
-export const NO_INPUT = { left: false, right: false, jump: false, blow: false, jumpEdge: false, blowEdge: false, auto: false };
+export const NO_INPUT = { left: false, right: false, jump: false, blow: false, jumpEdge: false, blowEdge: false, powerEdge: false, auto: false };
 
-/** Neues Spiel; from setzt in einem späteren Raum ein: { room, score, letters, lives, hearts, god }; god = unverwundbar (Design-Modus). */
+/** Neues Spiel; from setzt in einem späteren Raum ein: { room, score, letters, lives, hearts, held, god }; god = unverwundbar (Design-Modus). */
 export function newGame(seed = 1, from = {}) {
   const g = {
     v: VERSION, seed: seed >>> 0 || 1, nextId: 1, tick: 0, phase: 'play', timer: 0,
     room: from.room ?? 0, bonus: false, god: !!from.god, score: from.score ?? 0, letters: from.letters ?? '', lives: from.lives ?? 0, best: 0, entry: null,
     player: { x: 0, y: 0, vx: 0, vy: 0, dir: 1, ground: true, coyote: 0, buffer: 0, reload: 0, puff: 0, safe: 0, hearts: from.hearts ?? HEARTS, walk: 0, fire: 0 },
+    held: CHOICES.includes(from.held) ? from.held : '', choosing: false, // aufgehobene Kraft; choosing: an der Truhe wird gerade ausgesucht
     powers: {}, bag: [], seen: [], lastPower: '', events: [],
   };
   enter(g);
@@ -53,7 +54,8 @@ function enter(g) {
   Object.assign(g, { phase: 'play', timer: 0, time: 0, level: H + 10, hurt: false, giftIn: 300, fireIn: 200, specialIn: 200, rain: 0,
     enemies: [], bubbles: [], items: [], gifts: [], shots: [], drops: [], flames: [], balls: [], fogs: [], skip: false, bosses: room.boss ? newBosses(room.boss) : [] });
   Object.assign(p, find(room, 'T')[0], { vx: 0, vy: 0, dir: 1, ground: true, safe: 90, fire: 0 }); // die Herzen gelten für das ganze Spiel
-  if (!g.bonus) g.entry = { room: g.room, score: g.score, letters: g.letters, lives: g.lives };
+  for (const k in g.powers) if (g.powers[k] > WHOLE_ROOM / 2) delete g.powers[k]; // galt nur für den vorigen Raum
+  if (!g.bonus) g.entry = { room: g.room, score: g.score, letters: g.letters, lives: g.lives, held: g.held ?? '' };
   for (const [kind, { letter }] of Object.entries(KINDS)) {
     for (const { x, y } of find(room, letter)) g.enemies.push({ ...make(kind, g.nextId++, x, x < W / 2 ? 1 : -1, ARRIVE), y });
   }
@@ -67,9 +69,14 @@ function enter(g) {
 export function step(g, input = NO_INPUT) {
   g.events = [];
   if (g.phase === 'over' || g.phase === 'won') return g;
+  if (g.choosing) { // alles steht still, bis eine Kraft gewählt ist
+    if (CHOICES.includes(input.pick)) { g.held = input.pick; g.choosing = false; emit(g, 'picked', { kind: g.held }); }
+    return g;
+  }
   useRoom(roomOf(g));
   g.tick++; g.time++;
   for (const k in g.powers) if (--g.powers[k] <= 0) { delete g.powers[k]; emit(g, 'powerEnd', { kind: k }); }
+  if (input.powerEdge) useHeld(g);
   stepPlayer(g, input);
   if (!g.powers.frost) for (const e of g.enemies) stepEnemy(e, g.player, () => rnd(g), (q) => shoot(g, q));
   stepBalls(g);
@@ -128,12 +135,13 @@ function stepPlayer(g, input) {
   if (p.puff) p.puff--;
   const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
   if (dir) p.dir = dir;
-  p.vx += (dir * SPEED * (g.powers.paws ? 1.45 : 1) - p.vx) * (p.ground ? 0.35 : 0.2);
+  const fast = Math.max(g.powers.paws ? 1.45 : 1, g.powers.spring && !p.ground ? 1.4 : 1);
+  p.vx += (dir * SPEED * fast - p.vx) * (p.ground ? 0.35 : 0.2);
   if (Math.abs(p.vx) < 0.02) p.vx = 0;
   // nachsichtige Sprünge: kurz nach der Kante und kurz vor der Landung
   p.coyote = p.ground ? GRACE : Math.max(0, p.coyote - 1);
   p.buffer = input.jumpEdge ? GRACE : Math.max(0, p.buffer - 1);
-  if (p.buffer && p.coyote) { p.vy = -JUMP * (g.powers.paws ? 1.12 : 1); p.buffer = p.coyote = 0; ringing(g); emit(g, 'jump'); }
+  if (p.buffer && p.coyote) { p.vy = -JUMP * (g.powers.spring ? 1.22 : g.powers.paws ? 1.12 : 1); p.buffer = p.coyote = 0; ringing(g); emit(g, 'jump'); }
   move(p, PW, PH);
   if (p.ground) p.walk += Math.abs(p.vx);
 
@@ -384,9 +392,9 @@ function stepGifts(g) {
     it.life--;
     if (Math.abs(it.x - p.x) > 16 || Math.abs(it.y - p.y) > 20) continue;
     it.life = 0;
-    if (it.kind === 'fire') { p.fire = FIRE_SHOTS; emit(g, 'fires', { x: it.x, y: it.y - 8 }); continue; }
-    if (it.kind === 'chest') { // Schatzregen und ein Extraherz
-      addScore(g, CHEST_POINTS); moreHearts(g); treasure(g);
+    if (it.kind === 'fire') { p.fire = Math.max(p.fire, FIRE_SHOTS); emit(g, 'fires', { x: it.x, y: it.y - 8 }); continue; }
+    if (it.kind === 'chest') { // Schatzregen und eine Kraft zum Aufheben
+      addScore(g, CHEST_POINTS); treasure(g); g.choosing = true;
       if (g.phase === 'clear') g.timer = 360;
       emit(g, 'chestOpen', { x: it.x, y: it.y - 10, points: CHEST_POINTS });
       continue;
@@ -397,8 +405,16 @@ function stepGifts(g) {
   g.gifts = g.gifts.filter((q) => q.life > 0);
 }
 
+/** Die aufgehobene Kraft auslösen; nur während gespielt wird, damit sie nicht verpufft. */
+function useHeld(g) {
+  if (!g.held || g.phase !== 'play' || g.bonus) return;
+  const kind = g.held, p = g.player;
+  if (kind === 'fire') p.fire = Math.max(p.fire, CHEST_FIRE); else g.powers[kind] = WHOLE_ROOM;
+  g.held = '';
+  emit(g, 'unleash', { kind, x: p.x, y: p.y - 10 });
+}
 function usePower(g, kind) {
-  const start = (k) => { g.powers[k] = POWERS[k].ticks; };
+  const start = (k) => { g.powers[k] = Math.max(g.powers[k] ?? 0, POWERS[k].ticks); };
   if (POWERS[kind].ticks) start(kind);
   if (kind === 'lantern') ['stream', 'reach', 'paws'].forEach(start);
   if (kind === 'heart') moreHearts(g);

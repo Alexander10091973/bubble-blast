@@ -19,6 +19,6 @@ export function keptGame() {
     const { app, game: g } = JSON.parse(localStorage.getItem(KEY));
     if (!ROOMS[g.room] || !(g.player.hearts > 0) || g.phase === 'over' || g.phase === 'won') return null;
     if (app === APP_VERSION && g.v === VERSION) return g;
-    return newGame(Date.now(), { ...g.entry, hearts: g.player.hearts, god: false });
+    return newGame(Date.now(), { ...g.entry, hearts: g.player.hearts, held: g.held || g.entry.held, god: false });
   } catch { return null; }
 }

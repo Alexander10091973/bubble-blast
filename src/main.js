@@ -1,7 +1,7 @@
 // Bildschirm, Menüs und Spieltakt.
 import { newGame, step, HURRY, lifeAt, W, H, HEARTS, NO_INPUT, VERSION } from './game.js';
 import { ROOMS, WORLDS, PER_WORLD, roomOf } from './level.js';
-import { POWERS } from './powers.js';
+import { POWERS, CHOICES, CHEST_FIRE } from './powers.js';
 import { KINDS, make } from './enemies.js';
 import { createInput } from './input.js';
 import { botInput } from './bot.js';
@@ -28,7 +28,51 @@ const CROP = 9; // so viel der Seitenwände bleibt unsichtbar, dafür ist auf de
 const input = createInput({
   layer: $('touch'), stick: $('stick'), padJump: $('padJump'), padBlow: $('padBlow'),
   onDevice(d) { if (d !== device) { device = d; layout(); } },
+  onMenu(k) { if (mode === 'pick') nav(k === 'jump' ? 0 : k === 'left' ? -1 : 1); },
   onPause() { if (mode === 'play') openPause(); else if (mode === 'pause') resume(); },
+});
+
+/* ---- Aufgehobene Kraft: aussuchen und auslösen ---- */
+const KRAFT = { ...POWERS, fire: { name: 'Feuer', text: `${CHEST_FIRE} Feuerkugeln, treffen Endgegner besonders stark` } };
+const icon = (cv, kind) => { cv.width = cv.height = 88; const g = cv.getContext('2d'); g.scale(4, 4); art.badge(g, kind, 11, 10.6, 10); };
+const showPower = () => !!game.held && mode === 'play' && !game.bonus;
+let powerShown = '';
+function powerButton() {
+  const b = $('powerBtn'), key = showPower() ? game.held : '';
+  b.classList.toggle('glow', game.bosses.length > 0);
+  if (key === powerShown) return;
+  powerShown = key; b.hidden = !key;
+  if (key) { icon(b.querySelector('canvas'), key); b.title = b.ariaLabel = `Kraft auslösen: ${KRAFT[key].name}`; }
+  layout();
+}
+$('powerBtn').onclick = () => { input.power(); $('powerBtn').blur(); };
+let pickAt = 0;
+for (const kind of CHOICES) {
+  const b = document.createElement('button'), cv = document.createElement('canvas'), name = document.createElement('b'), text = document.createElement('small');
+  icon(cv, kind); name.textContent = KRAFT[kind].name; text.textContent = KRAFT[kind].text; b.dataset.kind = kind;
+  b.append(cv, name, text);
+  b.onclick = () => {
+    if (mode !== 'pick' || performance.now() - pickAt < 600) return; // der Daumen war noch beim Spielen
+    step(game, { ...NO_INPUT, pick: kind });
+    setMode('play'); game.events.forEach(react); autosave();
+  };
+  $('choices').append(b);
+}
+function openPick() {
+  pickAt = performance.now();
+  $('pickNote').textContent = game.held ? `Du hast noch: ${KRAFT[game.held].name}. Eine neue Kraft ersetzt sie.` : '';
+  for (const b of $('choices').children) b.classList.toggle('on', b.dataset.kind === game.held);
+  setMode('pick'); keepNow();
+}
+/** Auswahl mit Pfeiltasten oder Gamepad; 0 = nehmen. */
+function nav(d) {
+  const list = [...$('choices').children], i = list.indexOf(document.activeElement);
+  if (d) list[i < 0 ? 0 : (i + d + list.length) % list.length].focus(); else list[i]?.click();
+}
+addEventListener('keydown', (e) => {
+  if (mode !== 'pick' || e.repeat && (e.preventDefault(), true)) return; // gehaltene Tasten vom Spielen wählen nichts aus
+  const d = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1, ArrowUp: -1, ArrowDown: 1 }[e.code];
+  if (d) { e.preventDefault(); nav(d); }
 });
 
 /* ---- Aufteilung: Spielfeld immer ganz sichtbar, Finger daneben oder darunter ---- */
@@ -66,14 +110,18 @@ function layout() {
     jump = [w - m, h - 74 * k]; blow = x > 175 * k ? [w - m - 6, h - 178 * k] : [w - m, h - 176 * k]; st = [m + 4, h - 92 * k];
   }
   const at = ([px, py], r) => ({ x: flip(px), y: py, r });
-  pads = { jump: at(jump, 46 * k), blow: at(blow, 38 * k), stick: at(st, 52 * k) };
+  // Kraftknopf: hochkant über Pusten, quer über dem Stick, ohne Touch unter der Pausentaste
+  const power = !touch ? [w - 40, 96 + top] : portrait ? [w - 150 * k, mid - 74 * k] : [st[0], h - 186 * k];
+  pads = { jump: at(jump, 46 * k), blow: at(blow, 38 * k), stick: at(st, 52 * k), power: showPower() ? at(power, 29 * k) : null };
+  $('powerBtn').style.left = `${touch ? flip(power[0]) : power[0]}px`; $('powerBtn').style.top = `${power[1]}px`; $('powerBtn').style.pointerEvents = touch ? 'none' : '';
+  $('powerBtn').querySelector('span').textContent = touch ? 'Kraft' : 'E';
   document.documentElement.style.setProperty('--k', k);
   for (const [id, p] of [['padJump', pads.jump], ['padBlow', pads.blow]]) { $(id).style.left = `${p.x}px`; $(id).style.top = `${p.y}px`; }
   $('touch').hidden = !(touch && mode === 'play');
   input.setPads(pads, store.swap);
   $('keys').textContent = touch
     ? 'Links ziehen zum Laufen, rechts springen und pusten.'
-    : 'Laufen: A/D oder Pfeile. Springen: W oder Pfeil hoch. Pusten: Leertaste oder Enter.';
+    : 'Laufen: A/D oder Pfeile. Springen: W oder Pfeil hoch. Pusten: Leertaste oder Enter. Kraft: E.';
 
   paint();
 }
@@ -176,7 +224,9 @@ function react(ev) {
   if (ev.type === 'orderStep' && ev.n < game.order.kinds.length) { sparks.text(W / 2, 60, 'Super! Jetzt die nächste Farbe', false, 110); if (real) buzz(40); }
   if (ev.type === 'orderFail') sparks.text(W / 2, 60, 'Das war die falsche Farbe', false, 110);
   if (ev.type === 'chest') { sparks.text(W / 2, 122, 'Hol dir die Truhe!', false, 150); sparks.burst(ev.x, ev.y, 20, 12, ['#ffd93b', '#ffffff', '#ff9be0']); }
-  if (ev.type === 'chestOpen') { sparks.text(W / 2, 92, 'Schatz!', true, 110); sparks.text(W / 2, 110, `Extraherz und ${ev.points.toLocaleString('de-DE')} Punkte`, false, 110); sparks.burst(ev.x, ev.y, 34, 12, ['#ffd93b', '#ff3d64', '#ffffff', '#35b6ff']); if (real) buzz(120); }
+  if (ev.type === 'chestOpen') { sparks.text(W / 2, 92, 'Schatz!', true, 110); sparks.text(W / 2, 110, `${ev.points.toLocaleString('de-DE')} Punkte und eine Kraft`, false, 110); sparks.burst(ev.x, ev.y, 34, 12, ['#ffd93b', '#ff3d64', '#ffffff', '#35b6ff']); if (real) buzz(120); }
+  if (ev.type === 'picked') sparks.text(W / 2, 128, `${KRAFT[ev.kind].name} aufgehoben`, false, 130);
+  if (ev.type === 'unleash') { sparks.text(W / 2, 92, `${KRAFT[ev.kind].name}!`, true, 110); sparks.text(W / 2, 110, ev.kind === 'fire' ? 'Pusten schießt Feuer' : 'Gilt für den ganzen Raum', false, 110); sparks.burst(ev.x, ev.y, 34, 14, ['#ffd93b', '#8a4dff', '#ffffff']); if (real) buzz(100); }
   if (ev.type === 'strike') for (let i = 0; i < 4; i++) sparks.burst(ev.x, ev.y - i * 14, 5, 3, ['#ffe600', '#ffffff']);
   if (ev.type === 'foam') sparks.burst(ev.x, ev.y, 6, 20, ['#ffffff', '#b9f1ff']);
   if (ev.type === 'fires') { sparks.text(W / 2, 100, 'Feuer!', true); sparks.text(W / 2, 114, 'Pusten schießt auf den Endgegner', false); sparks.burst(ev.x, ev.y, 16, 8, ['#ff4a2e', '#ffd93b']); if (real) buzz(40); }
@@ -189,7 +239,7 @@ function react(ev) {
 /* ---- Menüs ---- */
 function setMode(m) {
   mode = m;
-  for (const id of ['title', 'pause', 'end', 'help', 'design', 'apk', 'top']) $(id).hidden = id !== m;
+  for (const id of ['title', 'pick', 'pause', 'end', 'help', 'design', 'apk', 'top']) $(id).hidden = id !== m;
   $('hud').hidden = m === 'title'; $('pauseBtn').hidden = m !== 'play';
   input.setActive(m === 'play');
   document.activeElement?.blur?.();
@@ -211,7 +261,8 @@ function start(g) {
   autosave();
 }
 /** Laufende Partie sichern, damit man jederzeit aufhören kann. Der Design-Modus lässt den Spielstand in Ruhe. */
-function autosave() { if (!design && (mode === 'play' || (mode === 'pause' && back === 'play'))) keepGame(game); }
+function autosave() { if (mode === 'play' || mode === 'pick' || (mode === 'pause' && back === 'play')) keepNow(); }
+function keepNow() { if (!design) keepGame(game); }
 /** Neu in Raum 1; im Design-Modus wieder im selben Raum. */
 const again = () => start(newGame(Date.now(), design && game.phase !== 'won' ? { ...game.entry, god: game.god } : { god: design && game.god }));
 /** Design-Modus: beliebigen Raum testen. */
@@ -334,7 +385,7 @@ for (const [kind, p] of Object.entries(POWERS)) { // Liste der Werkzeuge in der 
   const li = document.createElement('li'), cv = document.createElement('canvas'), name = document.createElement('b'), g = cv.getContext('2d');
   cv.width = cv.height = 88; g.scale(4, 4); art.badge(g, kind, 11, 10.6, 10);
   name.textContent = p.name;
-  li.append(cv, name, ` ${p.text}${p.ticks ? `, ${p.ticks / 60} Sekunden` : ''}.`);
+  li.append(cv, name, ` ${p.text}${p.from === Infinity ? ', nur aus der Schatztruhe' : p.ticks ? `, ${p.ticks / 60} Sekunden` : ''}.`);
   $('powers').append(li);
 }
 for (const [kind, k] of Object.entries(KINDS)) { // und der Monster
@@ -355,11 +406,12 @@ function advance() {
   const dead = game.phase === 'over' || game.phase === 'won';
   if (dead && mode === 'title') game = demo();
   if (slide) { if (++slide.t >= SLIDE) slide = null; input.read(); return; }
+  if (game.choosing && mode === 'play') { openPick(); return; }
   const { x, y } = game.player, before = painted;
   step(game, mode === 'title' ? botInput(game) : dead ? NO_INPUT : { ...input.read(), auto: store.spring });
   if (game.events.some((e) => e.type === 'room') && roomOf(game) !== before) slide = { t: 0, old: room, x, y };
   game.events.forEach(react);
-  if (game.events.some((e) => ['room', 'hurt', 'over', 'won'].includes(e.type))) autosave(); // ein verlorenes Herz lässt sich nicht durch Schließen zurückholen
+  if (game.events.some((e) => ['room', 'hurt', 'unleash', 'over', 'won'].includes(e.type))) autosave(); // ein verlorenes Herz lässt sich nicht durch Schließen zurückholen
   sparks.step();
   // die Musik zieht an, sobald jemand wütend ist, und noch mehr, wenn die Zeit drängt
   if (mode === 'play') tempo(game.time > HURRY ? 1.4 : game.bosses.length || game.enemies.some((e) => e.angry) ? 1.22 : 1);
@@ -369,9 +421,9 @@ function frame(now) {
   requestAnimationFrame(frame);
   rest = Math.min(rest + (now - last), STEP * 5); last = now;
   input.poll();
-  if (mode === 'play' || mode === 'title') while (rest >= STEP) { rest -= STEP; advance(); }
+  if (mode === 'play' || mode === 'title') while (rest >= STEP && (mode === 'play' || mode === 'title')) { rest -= STEP; advance(); }
   else rest = 0;
-  draw(); hud();
+  draw(); hud(); powerButton();
 }
 
 /* ---- Als App installieren und offline spielen; nur auf der eigenen Webseite möglich ---- */
@@ -401,6 +453,7 @@ window.gameBack = () => {
   if (open) $(open).hidden = true;
   else if (mode === 'play') openPause();
   else if (mode === 'pause') resume();
+  else if (mode === 'pick') return true; // erst aussuchen
   else if (mode === 'end') $('toTitle').onclick();
   else return false;
   return true;

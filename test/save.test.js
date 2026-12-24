@@ -27,6 +27,14 @@ test('Wer stirbt oder gewinnt, verliert den Spielstand', () => {
   }
 });
 
+test('Die aufgehobene Kraft bleibt erhalten, auch nach einem Update', () => {
+  const g = played(); g.held = 'fire'; keepGame(g);
+  assert.equal(keptGame().held, 'fire');
+  const [[key, text]] = mem;
+  mem.set(key, JSON.stringify({ ...JSON.parse(text), app: '0.0.1' }));
+  assert.equal(keptGame().held, 'fire');
+});
+
 test('Nach einem Update beginnt der laufende Raum neu, Unsinn wird verworfen', () => {
   keepGame(played());
   const [[key, text]] = mem;

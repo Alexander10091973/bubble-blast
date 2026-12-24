@@ -1,5 +1,6 @@
 // Balance-Test: spielt Räume wie ein geübter, aber langsamer Mensch und zählt Treffer.
 //   node tools/balance.mjs [Räume, z. B. 21-30,50] [Versuche]
+//   HELD=fire node tools/balance.mjs 20  startet mit einer aufgehobenen Kraft (paws, spring, reach, fire)
 // Der Spieler sieht alles erst nach REACT Schritten, hält jede Entscheidung mindestens HOLD Schritte und kennt keinen Zufall im Voraus.
 import { newGame, step, NO_INPUT } from '../src/game.js';
 import { botInput } from '../src/bot.js';
@@ -22,7 +23,7 @@ function survives(g, now, plan) {
 }
 
 export function play(room, seed, limit = 600) {
-  const g = newGame(seed, { room: room - 1 }), hits = [];
+  const g = newGame(seed, { room: room - 1, held: process.env.HELD }), hits = [];
   g.player.hearts = 999;
   let plan = null, since = 0, i = 0;
   const queue = [];

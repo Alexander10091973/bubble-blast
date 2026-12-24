@@ -365,6 +365,8 @@ const ICON = {
   paws(g) { g.fillStyle = C.fur; oval(g, 0, 2.4, 3.8, 3.1); oval(g, -4.6, -1.2, 1.5, 2); oval(g, -1.7, -3.8, 1.5, 2.1); oval(g, 1.7, -3.8, 1.5, 2.1); oval(g, 4.6, -1.2, 1.5, 2); },
   frost(g) { for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3, x = Math.cos(a) * 6, y = Math.sin(a) * 6; line(g, '#1f8fc4', 1.7, [[-x, -y], [x, y]]); } g.fillStyle = '#1f8fc4'; oval(g, 0, 0, 2.2, 2.2); },
   magnet(g) { g.strokeStyle = '#d63d3d'; g.lineWidth = 3.4; g.lineCap = 'butt'; g.beginPath(); g.moveTo(-4, -5); g.lineTo(-4, 0.5); g.arc(0, 0.5, 4, Math.PI, 0, true); g.lineTo(4, -5); g.stroke(); g.fillStyle = C.ink; g.fillRect(-5.7, -6, 3.4, 2.6); g.fillRect(2.3, -6, 3.4, 2.6); },
+  spring(g) { line(g, '#5b1286', 1.7, [[-4, 6], [4, 4.4], [-4, 2.4], [4, 0.6], [-4, -1.2]]); line(g, C.coral, 2.2, [[0, -2], [0, -6.4]]); line(g, C.coral, 2.2, [[-3, -4], [0, -7], [3, -4]]); },
+  fire(g) { ICON.steam(g); },
   steam(g) { g.fillStyle = '#f0762e'; g.beginPath(); g.moveTo(0.5, -7); g.bezierCurveTo(6, -2, 6, 6, 0, 6.2); g.bezierCurveTo(-6, 6, -5.500, 0, -2.4, -2); g.bezierCurveTo(-1.6, -0.5, 1, -2, 0.5, -7); g.fill(); g.fillStyle = '#ffd766'; oval(g, 0.1, 3.4, 2.1, 2.5); },
   bomb(g) { g.fillStyle = C.ink; oval(g, -0.8, 1.4, 5, 5); g.fillStyle = '#fff'; oval(g, -2.6, -0.4, 1.4, 1.1); line(g, C.ink, 1.6, [[2.2, -3], [4, -5]]); g.fillStyle = C.coral; oval(g, 5, -5.8, 1.7, 1.7); },
   umbrella(g) { g.fillStyle = '#ff4fa3'; g.beginPath(); g.arc(0, 0, 6.6, Math.PI, 0); g.fill(); g.fillStyle = '#ffd3e6'; g.beginPath(); g.ellipse(0, 0, 2.4, 6.6, 0, Math.PI, 0); g.fill(); g.strokeStyle = C.ink; g.lineWidth = 1.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 4.6); g.arc(1.8, 4.6, 1.8, Math.PI, 0, true); g.stroke(); },
@@ -435,7 +437,7 @@ export function powerBar(g, powers, table) {
   for (const k of Object.keys(powers)) {
     if (powers[k] > 120 || Math.floor(powers[k] / 8) % 2) badge(g, k, x, 14, 8);
     g.strokeStyle = C.ink; g.lineWidth = 2.6; g.beginPath(); g.arc(x, 14, 9.6, 0, TAU); g.stroke();
-    g.strokeStyle = C.coral; g.lineWidth = 2; g.beginPath(); g.arc(x, 14, 9.6, -TAU / 4, -TAU / 4 + TAU * powers[k] / table[k].ticks); g.stroke();
+    g.strokeStyle = C.coral; g.lineWidth = 2; g.beginPath(); g.arc(x, 14, 9.6, -TAU / 4, -TAU / 4 + TAU * Math.min(1, powers[k] / table[k].ticks)); g.stroke();
     x += 25;
   }
 }

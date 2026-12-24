@@ -71,6 +71,26 @@ function dragon(g, b, t, frost) {
   g.restore();
 }
 
+/** Schaum am Rand der Figur: Häufchen aus vielen kleinen durchsichtigen Bläschen, je mehr Treffer, desto dichter. */
+const SUDS = Array.from({ length: 14 }, (_, i) => Array.from({ length: 9 }, (_, n) => {
+  const a = n * 2.4 + i, d = n ? 0.1 + 0.055 * n ** 0.7 : 0;
+  return [Math.cos(a) * d, Math.sin(a) * d, 0.05 + ((i * 5 + n * 7) % 9) * 0.009, i * 1.7 + n];
+}));
+function suds(g, r, k, t) {
+  const all = [];
+  SUDS.forEach((heap, i) => {
+    const size = Math.min(1, k * SUDS.length - i); if (size <= 0) return;
+    const v = i * 2.4, q = 0.78 + (i % 3) * 0.12;
+    for (const [x, y, s, ph] of heap) all.push([(Math.cos(v) * q + x * size) * r, (Math.sin(v) * q + y * size) * r + Math.sin(t / 14 + ph) * 0.25, s * size * r * (1 + Math.sin(t / 11 + ph) * 0.08)]);
+  });
+  if (!all.length) return;
+  const each = (dx, dy, m) => { g.beginPath(); for (const [x, y, s] of all) { g.moveTo(x + (dx + m) * s, y + dy * s); g.arc(x + dx * s, y + dy * s, s * m, 0, 7); } };
+  g.fillStyle = '#eaf7ffcc'; each(0, 0, 1.3); g.fill();
+  g.strokeStyle = '#4fa3dc'; g.lineWidth = 0.5; each(0, 0, 1); g.stroke();
+  g.fillStyle = '#ffc4ec88'; each(0.3, 0.35, 0.45); g.fill();
+  g.fillStyle = '#ffffff'; each(-0.35, -0.35, 0.32); g.fill();
+}
+
 export function drawBoss(g, b, t, frost) {
   const r = bossRadius(b), k = b.foam / FOAM_NEED, wob = frost ? 0 : Math.sin(t / 8) * 0.05;
   // unsichtbar: nur kurz vor einem Angriff verrät es ein Schimmer, auch der Schaum verschwindet mit
@@ -79,9 +99,7 @@ export function drawBoss(g, b, t, frost) {
   if (b.kind === 'dragon') dragon(g, b, t, frost);
   else { g.translate(b.x, b.y); g.scale(1 + wob, 1 - wob); BODY[b.kind](g, b, r, t, frost); }
   g.restore();
-  g.save(); g.globalAlpha = seen; g.translate(b.x, b.y); g.fillStyle = '#ffffffee';
-  for (let i = 0; i < Math.round(k * 16); i++) { const v = i * 2.4, q = r * (0.75 + (i % 3) * 0.14); oval(g, Math.cos(v) * q, Math.sin(v) * q, r * 0.17, r * 0.17); }
-  g.restore();
+  g.save(); g.globalAlpha = seen; g.translate(b.x, b.y); suds(g, r, k, t); g.restore();
   if (b.held) film(g, b.x, b.y, r + 9, t, b.held < 120, 5);
   else if (seen > 0.8) { const y = b.y - r * (BOSSES[b.kind].attacks ? 1.75 : 1) - 12; g.fillStyle = C.ink; box(g, b.x - 18, y, 36, 5, 2.5); g.fillStyle = '#fff'; box(g, b.x - 17, y + 1, Math.max(3, 34 * k), 3, 1.5); }
 }

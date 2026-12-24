@@ -27,8 +27,9 @@ export function botInput(g) {
     return !best || d < best.d ? { q, d } : best;
   }, null)?.q;
 
-  const free = g.enemies.filter((e) => !e.wait);
-  const full = g.bubbles.filter((b) => b.in.length);
+  const turn = g.order && !g.order.failed ? g.order.kinds[g.order.at] : null, mine = (e) => !turn || e.kind === turn; // Farbaufgabe: nur, wer dran ist
+  const free = g.enemies.filter((e) => !e.wait && mine(e));
+  const full = g.bubbles.filter((b) => b.in.length && b.in.every(mine));
   const boss = g.bosses.find((b) => b.held) ?? near(g.bosses, 0);
   if (boss && !boss.held && Math.abs(boss.y - p.y) < 34 && Math.abs(boss.x - p.x) < 95) { // Klumpen einschäumen
     const d = Math.sign(boss.x - p.x) || 1;

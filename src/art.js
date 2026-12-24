@@ -189,7 +189,7 @@ export function face(g, e, x, y) {
   if (e.angry) { line(g, C.ink, 1.3, [[x - 4.6, y - 3.8], [x - 0.6, y - 2]]); line(g, C.ink, 1.3, [[x + 4.8, y - 3.8], [x + 1.2, y - 2]]); line(g, C.ink, 1, [[x - 1.4, y + 4.4], [x + 0.2, y + 3.6], [x + 1.8, y + 4.4]]); }
   else { g.fillStyle = C.ink; g.beginPath(); g.arc(x + 0.3, y + 3.3, 1.7, 0, Math.PI); g.fill(); }
 }
-const skin = (e, calm, wild = ['#e0182f', '#ff5a4d', '#8f0a22']) => (e.angry ? wild : calm); // Grund, Licht, Schatten
+const skin = (e, calm, wild = ['#e0182f', '#ff5a4d', '#8f0a22']) => (e.angry && !e.keep ? wild : calm); // Grund, Licht, Schatten
 /** Bild je Art von Wesen; Füße bei 0,0, etwa 16 breit. */
 const BODY = {
   crumb(g, e, t) { // zackiger, violetter Krümel
@@ -383,11 +383,51 @@ export function badge(g, kind, x, y, r = 9.5) {
   g.fillStyle = C.cream; oval(g, 0, 0, 7.9, 7.9);
   ICON[kind](g); g.restore();
 }
+function chest(g, x, y, k = 1, open = false) { // Schatztruhe, Unterkante bei y
+  g.save(); g.translate(x, y); g.scale(k, k);
+  g.fillStyle = '#7a3b12'; box(g, -13, -13, 26, 13, 2.5); g.fillStyle = '#b8621f'; box(g, -11.5, -11.5, 23, 10, 1.5);
+  g.save(); g.translate(0, -12); if (open) g.rotate(-0.5);
+  g.fillStyle = '#7a3b12'; g.beginPath(); g.moveTo(-13, 0); g.quadraticCurveTo(-13, -10, 0, -10); g.quadraticCurveTo(13, -10, 13, 0); g.fill();
+  g.fillStyle = '#d97a2b'; g.beginPath(); g.moveTo(-11, -1.5); g.quadraticCurveTo(-11, -8.4, 0, -8.4); g.quadraticCurveTo(11, -8.4, 11, -1.5); g.fill();
+  g.restore();
+  g.fillStyle = '#ffd93b'; box(g, -13.5, -13.5, 27, 2.8, 1); box(g, -3, -15, 6, 7.5, 1.6); g.fillStyle = C.ink; oval(g, 0, -11.6, 1.2, 1.5);
+  g.restore();
+}
+/** Farbaufgabe: Bilder in der richtigen Reihenfolge, am Ende die Truhe. Zu Beginn groß, dann klein oben in der Mitte. */
+export function orderBar(g, o, time, t) {
+  const q = Math.max(0, Math.min(1, (time - 150) / 30)), k = 2 - q, gap = 27, n = o.kinds.length, y = 104 - 81 * q;
+  g.save(); g.translate(W / 2, y); g.scale(k, k);
+  if (o.failed) g.globalAlpha = 0.55;
+  const x0 = -n * gap / 2;
+  g.fillStyle = '#fff6dfee'; g.strokeStyle = C.ink; g.lineWidth = 1.4; g.beginPath(); g.roundRect(x0 - 13, -11, n * gap + 26, 22, 11); g.fill(); g.stroke();
+  for (let i = 0; i <= n; i++) {
+    const x = x0 + i * gap, now = !o.failed && i === o.at;
+    if (now && i < n) { g.fillStyle = '#ffd93b'; oval(g, x, 0, 10 + Math.sin(t / 8) * 0.8, 10 + Math.sin(t / 8) * 0.8); }
+    if (i < n) { g.save(); g.translate(x, 6.5); g.scale(0.68, 0.68); drawBeing(g, { kind: o.kinds[i], id: i, x: 0, y: 0, dir: 1, ground: true, rest: 99, armor: true }, now ? t : 0); g.restore(); }
+    else chest(g, x, 7, 0.62);
+    if (i < o.at) line(g, '#12a83a', 3, [[x - 1, 4], [x + 2.5, 7.5], [x + 8, 0]]);
+    if (i < n) { g.fillStyle = C.ink; g.beginPath(); g.moveTo(x + 11, -3); g.lineTo(x + 16, 0); g.lineTo(x + 11, 3); g.fill(); }
+  }
+  if (o.failed) { g.globalAlpha = 1; const x = x0 + n * gap; line(g, '#e0182f', 2.6, [[x - 6, -6], [x + 6, 6]]); line(g, '#e0182f', 2.6, [[x + 6, -6], [x - 6, 6]]); }
+  g.restore();
+}
+/** Ein hüpfender Pfeil über jedem Wesen, das jetzt an der Reihe ist. */
+export function orderMarks(g, game, t) {
+  const o = game.order, kind = o.failed ? null : o.kinds[o.at];
+  if (!kind) return;
+  const mark = (x, top) => {
+    const y = Math.max(9, top + Math.sin(t / 7) * 1.8);
+    g.fillStyle = '#ffe600'; g.strokeStyle = C.ink; g.lineWidth = 1.4; g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - 6, y - 8); g.lineTo(x + 6, y - 8); g.lineTo(x, y); g.closePath(); g.fill(); g.stroke();
+  };
+  for (const e of game.enemies) if (e.kind === kind && !e.wait) mark(e.x, e.y - 24);
+  for (const b of game.bubbles) if (b.in.length && b.in.every((e) => e.kind === kind)) mark(b.x, b.y - radius(b) - 2);
+}
 export function gift(g, it, t) {
   if (it.life < 150 && Math.floor(t / 7) % 2) return;
   const y = it.y - 15 + Math.sin(t / 14) * 1.6;
   g.fillStyle = '#ffffff66'; for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + t / 70; g.beginPath(); g.moveTo(it.x, y); g.arc(it.x, y, 24, a, a + 0.36); g.fill(); }
-  badge(g, it.kind, it.x, y, 13);
+  if (it.kind === 'chest') chest(g, it.x, it.y - Math.abs(Math.sin(t / 12)) * 3, 1.15);
+  else badge(g, it.kind, it.x, y, 13);
 }
 /** Laufende Kräfte mit Restzeit, oben links im Raum. */
 export function powerBar(g, powers, table) {

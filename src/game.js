@@ -10,6 +10,7 @@ export const VERSION = 4; // Aufbau des Zustands; ältere Zwischenstände werden
 export const PW = 13, PH = 20, HEARTS = 3, MAX_HEARTS = 5;
 export const POINTS = [0, 100, 300, 700, 1500, 3000];
 export const SWEEP = 150, BOSS_POINTS = 2000, WORD_POINTS = 2000, RAIN_POINTS = 1000, RAIN = 12;
+export const CHEST_POINTS = 1000;
 export const ITEM_POINTS = 50, ITEMS = ['soap', 'key', 'button', 'spoon', 'marble'];
 export const WORD = 'SAUBER';
 const LIFE_AT = [3000, 8000, 15000];
@@ -56,6 +57,8 @@ function enter(g) {
   for (const [kind, { letter }] of Object.entries(KINDS)) {
     for (const { x, y } of find(room, letter)) g.enemies.push({ ...make(kind, g.nextId++, x, x < W / 2 ? 1 : -1, ARRIVE), y });
   }
+  g.order = room.order ? { kinds: room.order, at: 0, left: room.order.map((k) => g.enemies.filter((e) => e.kind === k).length), failed: false } : null;
+  if (g.order) for (const e of g.enemies) e.keep = true; // auch wütend behalten sie hier ihre Farbe
   for (const { x, y } of find(room, 'o')) g.items.push(anItem(g, x, y, 0, 0, { life: 1e5, ground: true }));
   emit(g, 'room', { n: g.room + 1, name: room.name, bonus: g.bonus });
 }
@@ -82,7 +85,7 @@ export function step(g, input = NO_INPUT) {
   if (g.bosses.length) bossTurn(g);
   if (g.phase !== 'over') touchEnemies(g);
   if (g.phase !== 'over') stepWater(g);
-  if (g.phase !== 'over') { lifeForPoints(g); progress(g); }
+  if (g.phase !== 'over') { lifeForPoints(g); stepOrder(g); progress(g); }
   return g;
 }
 
@@ -91,7 +94,7 @@ function progress(g) {
   if (g.phase === 'play') {
     const done = room.bonus ? !g.items.length || g.time >= BONUS_TIME : !g.bosses.length && !g.enemies.length && !g.bubbles.some((b) => b.in.length);
     if (!done) return;
-    g.phase = 'clear'; g.timer = room.bonus ? 60 : g.rain || room.boss ? 360 : 200;
+    g.phase = 'clear'; g.timer = room.bonus ? 60 : g.gifts.some((q) => q.kind === 'chest') ? 540 : g.rain || room.boss ? 360 : 200;
     emit(g, 'clear', { world: room.boss ? (g.room + 1) / PER_WORLD : 0 });
   } else if (--g.timer <= 0) {
     if (g.skip) { g.bonus = false; g.room += 2; enter(g); return; }
@@ -100,6 +103,22 @@ function progress(g) {
     else { g.bonus = false; g.room++; }
     enter(g);
   }
+}
+
+/** Farbaufgabe: erst alle der einen Art wegräumen, dann alle der nächsten. Freiwillig, der Lohn ist eine Schatztruhe. */
+export const dirty = (g) => [...g.enemies, ...g.bubbles.flatMap((b) => b.in)];
+function stepOrder(g) {
+  const o = g.order;
+  if (!o || o.failed || o.at === o.kinds.length) return;
+  if (g.skip) { o.failed = true; return; } // der Schirm trägt weiter, die Aufgabe entfällt
+  const all = dirty(g), left = o.kinds.map((k) => all.filter((e) => e.kind === k).length);
+  while (o.at < o.kinds.length && !left[o.at]) { o.at++; emit(g, 'orderStep', { n: o.at }); }
+  if (o.at < o.kinds.length && left.some((n, i) => i > o.at && n < o.left[i])) { o.failed = true; emit(g, 'orderFail'); }
+  o.left = left;
+  if (o.at < o.kinds.length) return;
+  const spot = spots(g, 40).sort((a, b) => far(g, a) - far(g, b))[0] ?? [g.player.x, g.player.y]; // ganz in der Nähe
+  g.gifts.push({ id: g.nextId++, kind: 'chest', x: spot[0], y: spot[1], life: 900 });
+  emit(g, 'chest', { x: spot[0], y: spot[1] - 10 });
 }
 
 function stepPlayer(g, input) {
@@ -336,17 +355,18 @@ function stepItems(g) {
   g.items = g.items.filter((it) => it.life > 0);
 }
 
-/** Ein zufälliger freier Platz auf einer Plattform, nicht direkt beim Otter. */
-function freeSpot(g) {
-  const p = g.player, spots = [];
+const far = (g, [x, y]) => Math.abs(x - g.player.x) + 2 * Math.abs(y - g.player.y);
+/** Freie Plätze auf Plattformen, nicht direkt beim Otter. */
+function spots(g, away = 60) {
+  const p = g.player, list = [];
   for (let r = 4; r < ROWS; r++) for (let c = 2; c < COLS - 2; c++) {
     const x = c * TILE + 8, y = r * TILE;
-    if (tileAt(c, r) !== ' ' && tileAt(c, r - 1) === ' ' && Math.abs(x - p.x) + Math.abs(y - p.y) > 60 && y < g.level) spots.push([x, y]);
+    if (tileAt(c, r) !== ' ' && tileAt(c, r - 1) === ' ' && Math.abs(x - p.x) + Math.abs(y - p.y) > away && y < g.level) list.push([x, y]);
   }
-  return spots[Math.floor(rnd(g) * spots.length)];
+  return list;
 }
 function offer(g, kind) {
-  const spot = freeSpot(g);
+  const free = spots(g), spot = free[Math.floor(rnd(g) * free.length)];
   if (!spot) return;
   const [x, y] = spot;
   g.gifts.push({ id: g.nextId++, kind: kind ?? nextPower(g, () => rnd(g)), x, y, life: GIFT_LIFE });
@@ -365,6 +385,12 @@ function stepGifts(g) {
     if (Math.abs(it.x - p.x) > 16 || Math.abs(it.y - p.y) > 20) continue;
     it.life = 0;
     if (it.kind === 'fire') { p.fire = FIRE_SHOTS; emit(g, 'fires', { x: it.x, y: it.y - 8 }); continue; }
+    if (it.kind === 'chest') { // Schatzregen und ein Extraherz
+      addScore(g, CHEST_POINTS); moreHearts(g); treasure(g);
+      if (g.phase === 'clear') g.timer = 360;
+      emit(g, 'chestOpen', { x: it.x, y: it.y - 10, points: CHEST_POINTS });
+      continue;
+    }
     usePower(g, it.kind);
     emit(g, 'power', { kind: it.kind, x: it.x, y: it.y - 8 });
   }
@@ -386,10 +412,11 @@ function usePower(g, kind) {
     for (const e of awake(g)) { emit(g, 'strike', { x: e.x, y: e.y - 6 }); sweep(g, e); }
     for (const b of g.bosses) { emit(g, 'strike', { x: b.x, y: b.y }); foam(g, b, 6); }
   }
-  if (kind === 'potion') {
-    g.rain = RAIN;
-    for (let i = 0; i < RAIN; i++) g.items.push(anItem(g, 32 + ((i * 5) % RAIN) * 23, 8, 0, -rnd(g) * 3, { rain: true, life: 900 }));
-  }
+  if (kind === 'potion') treasure(g);
+}
+function treasure(g) {
+  g.rain = RAIN;
+  for (let i = 0; i < RAIN; i++) g.items.push(anItem(g, 32 + ((i * 5) % RAIN) * 23, 8, 0, -rnd(g) * 3, { rain: true, life: 900 }));
 }
 
 /* ---- Matschkugeln und fallende Flammen ---- */

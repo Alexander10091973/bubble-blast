@@ -6,6 +6,7 @@ export const TILE = 16, COLS = 20, ROWS = 15, W = COLS * TILE, H = ROWS * TILE;
 /**
  * special: welche Spezialblasen hereinschweben. look: Farbe und Hintergrundbild.
  * climb: die Monster sitzen in Nestern, an die man nur über eigene Blasen kommt (an der Wand hinauf).
+ * order: Farbaufgabe, erst alle Monster der ersten Art, dann alle der nächsten; dafür gibt es eine Schatztruhe.
  * flow: Luftströmungen als Rechtecke [Spalte, Zeile, bis Spalte, bis Zeile, Richtung ^ v < >]; sonst geht es nach oben.
  */
 export const ROOMS = [
@@ -41,7 +42,7 @@ export const ROOMS = [
     '#                  #',
     '#        T         #',
     '###   ########   ###'] },
-  { name: 'Umluft', look: [1, 'washers'], // oben nach rechts, an der Wand hinab und zur Mitte zurück
+  { name: 'Umluft', look: [1, 'washers'], order: ['blot', 'crumb'], // oben nach rechts, an der Wand hinab und zur Mitte zurück
     flow: [[1, 0, 14, 3, '>'], [15, 0, 18, 8, 'v'], [10, 9, 18, 10, '<']], map: [
     '#                  #',
     '#                  #',
@@ -174,7 +175,7 @@ export const ROOMS = [
     '#                  #',
     '#  T               #',
     '####################'] },
-  { name: 'Rohrbruch', look: [6, 'pipes'], special: ['water'], map: [
+  { name: 'Rohrbruch', look: [6, 'pipes'], order: ['spitter', 'fluff'], special: ['water'], map: [
     '#                  #',
     '#                  #',
     '#                  #',
@@ -182,10 +183,10 @@ export const ROOMS = [
     '#  S            S  #',
     '#=====        =====#',
     '#                  #',
-    '#      P    K      #',
+    '#      S    F      #',
     '#    ==========    #',
     '#                  #',
-    '# B              B #',
+    '# F              F #',
     '#=====        =====#',
     '#                  #',
     '#  T               #',
@@ -371,12 +372,12 @@ export const ROOMS = [
     '#                  #',
     '#        T         #',
     '####################'] },
-  { name: 'Dampfwalze', look: [10, 'gears'], special: ['fire'], map: [
+  { name: 'Dampfwalze', look: [10, 'gears'], order: ['shell', 'crumb'], special: ['fire'], map: [
     '#                  #',
     '#                  #',
     '#                  #',
     '#                  #',
-    '#  B     G     B   #',
+    '#  K     P     K   #',
     '# =====  ==  ===== #',
     '#                  #',
     '#   K          K   #',
@@ -515,18 +516,18 @@ export const ROOMS = [
     '#                  #',
     '#        T         #',
     '####  ########  ####'] },
-  { name: 'Mondsichel', look: [12, 'moon'], special: ['water'], map: [
+  { name: 'Mondsichel', look: [12, 'moon'], order: ['ember', 'blot'], special: ['water'], map: [
     '#                  #',
     '#                  #',
     '#                  #',
     '#                  #',
-    '#    K       S G   #',
+    '#    B       G G   #',
     '#   ===     =====  #',
     '#                  #',
-    '#  P      B        #',
+    '#  B      B        #',
     '# ===    ====      #',
     '#                  #',
-    '#   K        P     #',
+    '#   B        B     #',
     '#  =====   ======  #',
     '#                  #',
     '#        T         #',
@@ -675,18 +676,18 @@ export const ROOMS = [
     '#                  #',
     '#        T         #',
     '####################'] },
-  { name: 'Laternenfest', look: [15, 'temple'], special: ['fire'], map: [
+  { name: 'Laternenfest', look: [15, 'temple'], order: ['blot', 'ember', 'shell'], special: ['fire'], map: [
     '#                  #',
     '#                  #',
     '#                  #',
     '#                  #',
-    '#   G    F   G     #',
+    '#   G        G     #',
     '#  ===       ===   #',
     '#                  #',
-    '#       K P        #',
+    '#      P B P       #',
     '#      =====       #',
     '#                  #',
-    '# P           B  S #',
+    '# P           B  G #',
     '# ====      ====== #',
     '#                  #',
     '#        T         #',

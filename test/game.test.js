@@ -148,6 +148,31 @@ test('In jeder Welt gibt es einen Raum, dessen Nester man ohne Blasen nicht erre
   });
 });
 
+test('Farbaufgabe: richtige Reihenfolge gibt die Truhe, falsche nur keinen Lohn', () => {
+  WORLDS.forEach((name, w) => {
+    const room = real.slice(w * PER_WORLD, (w + 1) * PER_WORLD).find((r) => r.order);
+    assert.ok(room, name);
+    const kinds = newGame(1, { room: real.indexOf(room) }).enemies.map((e) => e.kind);
+    for (const k of kinds) assert.ok(room.order.includes(k), `${room.name}: ${k} hat keine Reihe`);
+    for (const k of room.order) assert.ok(kinds.filter((q) => q === k).length >= 2, `${room.name}: ${k}`);
+  });
+  const start = () => { const g = newGame(3, { room: 2 }); g.giftIn = 1e9; g.player.hearts = 2; return g; };
+  const without = (g, kind, n = 9) => { g.enemies = g.enemies.filter((e) => e.kind !== kind || n-- <= 0); return run(g, 1); };
+  const good = start();
+  assert.deepEqual(good.order.kinds, ['blot', 'crumb']);
+  assert.ok(without(good, 'blot').includes('orderStep'));
+  assert.ok(!without(good, 'crumb', 1).includes('orderFail'));
+  assert.ok(without(good, 'crumb').includes('chest'));
+  assert.equal(good.phase, 'clear');
+  Object.assign(good.player, { x: good.gifts[0].x, y: good.gifts[0].y });
+  assert.ok(run(good, 2).includes('chestOpen'));
+  assert.equal(good.player.hearts, 3); assert.ok(good.items.length >= RAIN);
+  const bad = start();
+  assert.ok(without(bad, 'crumb', 1).includes('orderFail'));
+  without(bad, 'blot'); assert.ok(!without(bad, 'crumb').includes('chest'));
+  assert.equal(bad.phase, 'clear'); assert.equal(bad.gifts.length, 0); // geschafft ist der Raum trotzdem
+});
+
 test('Berührung kostet ein Herz, danach ist man kurz geschützt', () => {
   const g = empty();
   g.player.safe = 0;

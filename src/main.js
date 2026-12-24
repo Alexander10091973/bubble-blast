@@ -120,7 +120,9 @@ function draw() {
   bossArt.drawAttacks(ctx, game, t);
   art.drawWater(ctx, game.level, t);
   art.powerBar(ctx, game.powers, POWERS);
+  if (game.order) art.orderMarks(ctx, game, t);
   if (mode !== 'title' && !game.bonus) art.wordBar(ctx, game.letters);
+  if (mode !== 'title' && game.order) art.orderBar(ctx, game.order, game.time, t);
   sparks.draw(ctx);
   ctx.restore();
 }
@@ -160,7 +162,8 @@ function react(ev) {
   if (ev.type === 'room') {
     sparks = art.createSparks();
     if (real) {
-      sparks.text(W / 2, 92, ev.bonus ? 'Geheimraum!' : `Raum ${ev.n}`, true, 130); sparks.text(W / 2, 110, ev.name, false, 130);
+      const y = game.order ? 142 : 92; // bei einer Farbaufgabe steht darüber groß die Reihenfolge
+      sparks.text(W / 2, y, ev.bonus ? 'Geheimraum!' : `Raum ${ev.n}`, true, 130); sparks.text(W / 2, y + 18, ev.name, false, 130);
       if (!ev.bonus && roomOf(game).climb) { sparks.text(W / 2, 126, 'Spring an der Wand und halte Pusten:', false, 240); sparks.text(W / 2, 139, 'Blasen tragen dich hinauf', false, 240); }
     }
   }
@@ -170,6 +173,10 @@ function react(ev) {
   if (ev.type === 'word') { sparks.text(W / 2, 92, 'SAUBER!', true, 110); sparks.text(W / 2, 110, `Extraherz und ${ev.points.toLocaleString('de-DE')} Punkte`, false, 110); }
   if (ev.type === 'life') { sparks.text(W / 2, 140, 'Extraherz!', true, 110); sparks.text(W / 2, 156, `für ${ev.points.toLocaleString('de-DE')} Punkte`, false, 110); sparks.burst(game.player.x, game.player.y - 14, 16, 10, ['#ff3d64', '#ffffff', '#ffd93b']); if (real) buzz(60); }
   if (ev.type === 'rainAll') { sparks.text(W / 2, 92, 'Alles gesammelt!', true); sparks.text(W / 2, 110, `${ev.points.toLocaleString('de-DE')} extra`, false); }
+  if (ev.type === 'orderStep' && ev.n < game.order.kinds.length) { sparks.text(W / 2, 60, 'Super! Jetzt die nächste Farbe', false, 110); if (real) buzz(40); }
+  if (ev.type === 'orderFail') sparks.text(W / 2, 60, 'Das war die falsche Farbe', false, 110);
+  if (ev.type === 'chest') { sparks.text(W / 2, 122, 'Hol dir die Truhe!', false, 150); sparks.burst(ev.x, ev.y, 20, 12, ['#ffd93b', '#ffffff', '#ff9be0']); }
+  if (ev.type === 'chestOpen') { sparks.text(W / 2, 92, 'Schatz!', true, 110); sparks.text(W / 2, 110, `Extraherz und ${ev.points.toLocaleString('de-DE')} Punkte`, false, 110); sparks.burst(ev.x, ev.y, 34, 12, ['#ffd93b', '#ff3d64', '#ffffff', '#35b6ff']); if (real) buzz(120); }
   if (ev.type === 'strike') for (let i = 0; i < 4; i++) sparks.burst(ev.x, ev.y - i * 14, 5, 3, ['#ffe600', '#ffffff']);
   if (ev.type === 'foam') sparks.burst(ev.x, ev.y, 6, 20, ['#ffffff', '#b9f1ff']);
   if (ev.type === 'fires') { sparks.text(W / 2, 100, 'Feuer!', true); sparks.text(W / 2, 114, 'Pusten schießt auf den Endgegner', false); sparks.burst(ev.x, ev.y, 16, 8, ['#ff4a2e', '#ffd93b']); if (real) buzz(40); }

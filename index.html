@@ -38,7 +38,7 @@
       <li>Leere Blasen sind Trampoline: Halte Springen gedrückt.</li>
     </ol>
     <p id="keys"></p>
-    <div class="row"><button id="start" class="main">Spielen</button><button id="openRooms">Räume</button><button id="openHelp">Hilfe</button><button class="openTop">Bestenliste</button><button id="openSet">Einstellungen</button><button id="openDesign" hidden>Design-Modus</button><button id="install" hidden>App installieren</button></div>
+    <div class="row"><button id="start" class="main">Spielen</button><button id="fresh" hidden>Neues Spiel</button><button id="openHelp">Hilfe</button><button class="openTop">Bestenliste</button><button id="openSet">Einstellungen</button><button id="openDesign" hidden>Design-Modus</button><button id="install" hidden>App installieren</button></div>
   </div>
 </div>
 <div class="panel" id="pause" hidden>
@@ -57,6 +57,7 @@
     <label><input type="checkbox" id="sound"> Geräusche</label>
     <label><input type="checkbox" id="vib"> Vibration, falls das Gerät sie kann</label>
     <div class="row"><button id="resume" class="main">Weiter</button><button id="pauseHelp">Hilfe</button><button id="restart">Raum neu</button><button id="leave">Titelbild</button></div>
+    <p id="kept" class="note">Dein Spiel ist gespeichert. Du kannst jederzeit aufhören und später hier weiterspielen.</p>
   </div>
 </div>
 <div class="panel" id="end" hidden>
@@ -64,14 +65,6 @@
     <h2 id="endHead"></h2>
     <p id="endText"></p>
     <div class="row"><button id="again" class="main">Nochmal</button><button class="openTop">Bestenliste</button><button id="toTitle">Titelbild</button></div>
-  </div>
-</div>
-<div class="panel" id="rooms" hidden>
-  <div class="card">
-    <h2>Räume</h2>
-    <p>Wähle einen Raum, den du schon erreicht hast. Die Punkte beginnen dabei bei null.</p>
-    <div id="roomList"></div>
-    <div class="row"><button id="closeRooms" class="main">Zurück</button></div>
   </div>
 </div>
 <div class="panel" id="apk" hidden>
@@ -114,6 +107,7 @@
     <p>Lande von oben auf einer leeren Blase, während du Springen oder Pusten gedrückt hältst, dann federst du hoch. Mit Springen geht es höher. Lässt du los, zerplatzt die Blase und du fällst.</p>
     <p>So kommst du überall hinauf: Stell dich an eine Wand, spring und halte Pusten zur Wand gedrückt. Du landest auf deiner eigenen Blase, federst hoch und pustest gleich die nächste.</p>
     <h2>Gut zu wissen</h2>
+    <p>Jedes Spiel beginnt in Raum 1. Hörst du auf, wird dein Spiel gespeichert und du machst später genau dort weiter. Sind alle Herzen weg, geht es wieder von vorn los.</p>
     <p>Blasen mit Tropfen, Blitz oder Flamme: Spring hinein, dann räumt das Element Monster weg.</p>
     <p>Mehrere Monster auf einmal bringen einen Buchstaben. Das ganze Wort SAUBER gibt ein Extraherz.</p>
     <p>Auch Punkte bringen Extraherzen: bei 3.000, 8.000 und 15.000, danach alle 10.000. Hast du schon fünf Herzen, wartet das nächste auf dich.</p>

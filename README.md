@@ -9,7 +9,7 @@ Zum Testen aller Räume gibt es einen Design-Modus: siebenmal schnell auf den Ti
 - Tests: `npm test`, darunter ein Bot, der alle Runden spielt
 
 `game.js` Regeln · `bubbles.js` Blasen · `enemies.js` Monster · `boss.js` Endgegner · `physics.js` Bewegung · `level.js` Raumkarten ·
-`powers.js` Werkzeuge · `bot.js` Testspieler · `input.js` Touch, Tastatur, Gamepad · `art.js` Grafik · `audio.js` Geräusche · `music.js` Melodie · `online.js` Bestenliste · `install.js` App und Updates · `main.js` Bildschirm und Menüs
+`powers.js` Werkzeuge · `bot.js` Testspieler · `input.js` Touch, Tastatur, Gamepad · `art.js` Grafik · `audio.js` Geräusche · `music.js` Melodie · `save.js` Spielstand · `online.js` Bestenliste · `install.js` App und Updates · `main.js` Bildschirm und Menüs
 
 Grafik und Geräusche entstehen vollständig im Code. Die Schriften Lilita One und Nunito liegen in `fonts/` (SIL Open Font License).
 Die Symbole in `icons/` erzeugt `tools/icons.html` aus der Spielgrafik.

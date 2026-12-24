@@ -8,13 +8,14 @@ import { botInput } from './bot.js';
 import * as art from './art.js';
 import * as audio from './audio.js';
 import { setMusic, tempo } from './music.js';
+import { keepGame, keptGame } from './save.js';
 import * as online from './online.js';
 import { platform, findUpdate, apkUrl } from './install.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage'), ctx = stage.getContext('2d', { alpha: false });
 const KEY = 'seifenwerk'; // alter Arbeitstitel; bleibt, damit gespeicherte Fortschritte erhalten sind
-const store = { size: 100, swap: false, sound: true, music: true, vib: true, spring: false, design: false, best: 0, tips: 0, open: 1, god: true };
+const store = { size: 100, swap: false, sound: true, music: true, vib: true, spring: false, design: false, best: 0, tips: 0, god: true };
 try { Object.assign(store, JSON.parse(localStorage.getItem(KEY)) ?? {}); } catch { /* kein Speicher: Startwerte */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* geht auch ohne */ } };
 
@@ -158,7 +159,6 @@ function react(ev) {
     sparks = art.createSparks();
     if (real) {
       sparks.text(W / 2, 92, ev.bonus ? 'Geheimraum!' : `Raum ${ev.n}`, true, 130); sparks.text(W / 2, 110, ev.name, false, 130);
-      if (!design && !ev.bonus && ev.n > store.open) { store.open = ev.n; save(); }
     }
   }
   if (ev.type === 'hurry') { sparks.text(W / 2, 92, 'Beeil dich!', true, 130); sparks.text(W / 2, 110, 'Alle sind jetzt wütend und schneller', false, 130); if (real) buzz(120); }
@@ -177,26 +177,34 @@ function react(ev) {
 /* ---- Menüs ---- */
 function setMode(m) {
   mode = m;
-  for (const id of ['title', 'pause', 'end', 'help', 'rooms', 'design', 'apk', 'top']) $(id).hidden = id !== m;
+  for (const id of ['title', 'pause', 'end', 'help', 'design', 'apk', 'top']) $(id).hidden = id !== m;
   $('hud').hidden = m === 'title'; $('pauseBtn').hidden = m !== 'play';
   input.setActive(m === 'play');
   document.activeElement?.blur?.();
   setMusic(store.music && m === 'play');
-  $('start').textContent = store.open > 1 ? `Weiter mit Raum ${store.open}` : 'Spielen';
-  $('openRooms').hidden = store.open < 2;
+  if (m === 'title') {
+    const kept = keptGame();
+    $('start').textContent = kept ? `Weiter in Raum ${kept.room + 1}` : 'Spielen';
+    $('fresh').hidden = !kept; $('fresh').textContent = 'Neues Spiel';
+  }
   layout();
   shown = ''; hud();
 }
-/** from: { room, score, letters }; ohne Angabe im letzten erreichten Raum. */
-function start(from) {
+/** Partie g beginnen oder fortsetzen. */
+function start(g) {
   audio.unlock(); sparks = art.createSparks();
-  slide = null; game = newGame(Date.now(), from ?? { room: store.open - 1 }); endWait = 0;
+  slide = null; game = g; endWait = 0;
   setMode('play');
   game.events.forEach(react);
+  autosave();
 }
+/** Laufende Partie sichern, damit man jederzeit aufhören kann. Der Design-Modus lässt den Spielstand in Ruhe. */
+function autosave() { if (!design && (mode === 'play' || (mode === 'pause' && back === 'play'))) keepGame(game); }
+/** Neu in Raum 1; im Design-Modus wieder im selben Raum. */
+const again = () => start(newGame(Date.now(), design && game.phase !== 'won' ? { ...game.entry, god: game.god } : { god: design && game.god }));
 /** Design-Modus: beliebigen Raum testen. */
-function test(room) { design = true; start({ room, god: store.god }); }
-function openPause() { $('designBox').hidden = !design || mode === 'title'; back = mode; $('restart').hidden = $('leave').hidden = mode === 'title'; $('pause').querySelector('h2').textContent = mode === 'title' ? 'Einstellungen' : 'Pause'; $('resume').textContent = mode === 'title' ? 'Fertig' : 'Weiter'; setMode('pause'); }
+function test(room) { design = true; start(newGame(Date.now(), { room, god: store.god })); }
+function openPause() { $('designBox').hidden = !design || mode === 'title'; back = mode; $('restart').hidden = !design || mode === 'title'; $('leave').hidden = mode === 'title'; $('kept').hidden = design || mode === 'title'; $('pause').querySelector('h2').textContent = mode === 'title' ? 'Einstellungen' : 'Pause'; $('resume').textContent = mode === 'title' ? 'Fertig' : 'Weiter'; setMode('pause'); autosave(); }
 function resume() { audio.unlock(); setMode(back); }
 /** Rekord merken und in die Bestenliste schicken, auch wenn jemand mitten im Spiel aufhört. */
 function keepScore() {
@@ -211,17 +219,21 @@ function finish() {
   $('endText').textContent = `${game.score.toLocaleString('de-DE')} Punkte. ` +
     (record ? 'Das ist dein neuer Rekord. ' : `Dein Rekord: ${store.best.toLocaleString('de-DE')}. `) +
     (game.best ? `Vollste Blase: ${game.best}.` : 'Tipp: Spring in die vollen Blasen.');
-  $('again').textContent = won ? 'Von vorn' : `Raum ${game.room + 1} nochmal`;
+  $('again').textContent = design && !won ? `Raum ${game.room + 1} nochmal` : 'Nochmal von vorn';
   setMode('end');
 }
-$('start').onclick = () => { design = false; start(); };
-$('again').onclick = () => start(game.phase === 'won' ? { room: 0 } : { ...game.entry, god: game.god });
-$('restart').onclick = () => start({ ...game.entry, god: game.god });
-$('leave').onclick = () => { keepScore(); slide = null; game = demo(); setMode('title'); };
-$('openRooms').onclick = () => {
-  $('roomList').replaceChildren(...ROOMS.map((r, i) => { const b = document.createElement('button'); b.textContent = i + 1; b.title = r.name; b.disabled = i >= store.open; b.style.background = art.lookOf(r).plat[1]; b.onclick = () => { design = false; start({ room: i }); }; return b; }));
-  $('rooms').hidden = false;
+$('start').onclick = () => {
+  const kept = keptGame();
+  design = false;
+  if (kept) kept.player.safe = Math.max(kept.player.safe, 120); // kurz geschützt, bis man sich zurechtfindet
+  start(kept ?? newGame(Date.now()));
 };
+$('fresh').onclick = () => { // zweimal tippen, denn der alte Spielstand geht verloren
+  if ($('fresh').textContent === 'Neues Spiel') { $('fresh').textContent = 'Wirklich neu anfangen?'; return; }
+  design = false; start(newGame(Date.now()));
+};
+$('again').onclick = $('restart').onclick = again;
+$('leave').onclick = () => { keepScore(); autosave(); slide = null; game = demo(); setMode('title'); };
 $('openDesign').onclick = () => {
   if (!$('designList').children.length) ROOMS.forEach((r, i) => { // Vorschaubilder mit allen Wesen
     if (i % PER_WORLD === 0) { const h = document.createElement('h3'); h.textContent = `Welt ${i / PER_WORLD + 1}: ${WORLDS[i / PER_WORLD]}`; $('designList').append(h); }
@@ -288,7 +300,7 @@ $('joinForm').onsubmit = async (e) => {
   e.preventDefault();
   if (!online.cleanName($('nick').value)) return;
   $('nick').blur();
-  if (!online.me().score && store.best) online.submit(store.best, store.open); // Rekord aus der Zeit vor der Bestenliste
+  if (!online.me().score && store.best) online.submit(store.best, store.open ?? 1); // Rekord aus der Zeit vor der Bestenliste
   await online.join($('nick').value);
   showTop();
 };
@@ -299,7 +311,6 @@ $('leaveTop').onclick = async () => { // zweimal tippen, damit es nicht aus Vers
   try { await online.leave(); $('nick').value = ''; showTop(); } catch { $('topNote').textContent = 'Das hat nicht geklappt. Bist du online?'; }
 };
 if (online.enabled()) { online.flush(); addEventListener('online', () => online.flush()); }
-$('closeRooms').onclick = () => { $('rooms').hidden = true; };
 $('resume').onclick = resume; $('openSet').onclick = openPause; $('pauseBtn').onclick = openPause;
 for (const id of ['openHelp', 'pauseHelp']) $(id).onclick = () => { $('help').hidden = false; $('help').scrollTop = 0; };
 $('closeHelp').onclick = () => { $('help').hidden = true; };
@@ -323,6 +334,7 @@ for (const [kind, k] of Object.entries(KINDS)) { // und der Monster
 }
 addEventListener('resize', layout);
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') openPause(); });
+addEventListener('pagehide', autosave);
 
 /* ---- Takt: fest 60 Schritte pro Sekunde, egal wie schnell der Bildschirm ist ---- */
 const STEP = 1000 / 60, SLIDE = 70;
@@ -335,6 +347,7 @@ function advance() {
   step(game, mode === 'title' ? botInput(game) : dead ? NO_INPUT : { ...input.read(), auto: store.spring });
   if (game.events.some((e) => e.type === 'room') && roomOf(game) !== before) slide = { t: 0, old: room, x, y };
   game.events.forEach(react);
+  if (game.events.some((e) => ['room', 'hurt', 'over', 'won'].includes(e.type))) autosave(); // ein verlorenes Herz lässt sich nicht durch Schließen zurückholen
   sparks.step();
   // die Musik zieht an, sobald jemand wütend ist, und noch mehr, wenn die Zeit drängt
   if (mode === 'play') tempo(game.time > HURRY ? 1.4 : game.boss || game.enemies.some((e) => e.angry) ? 1.22 : 1);
@@ -372,7 +385,7 @@ if (where === 'app') findUpdate().then((v) => {
 });
 // Zurück-Taste der Android-App: true heißt erledigt, false schließt die App
 window.gameBack = () => {
-  const open = ['help', 'rooms', 'design', 'apk', 'top'].find((id) => !$(id).hidden);
+  const open = ['help', 'design', 'apk', 'top'].find((id) => !$(id).hidden);
   if (open) $(open).hidden = true;
   else if (mode === 'play') openPause();
   else if (mode === 'pause') resume();
@@ -385,7 +398,7 @@ if (page && where !== 'app') try { navigator.serviceWorker?.register('sw.js').ca
 // Beim Neuladen durch eine neue Version geht die laufende Partie pausiert weiter.
 const hot = window.claude?.hot;
 function boot(saved) {
-  if (saved?.running && saved.game?.v === VERSION) { game = saved.game; design = !!saved.design; back = 'play'; openPause(); back = 'play'; $('restart').hidden = $('leave').hidden = false; $('designBox').hidden = !design; $('pause').querySelector('h2').textContent = 'Pause'; $('resume').textContent = 'Weiter'; }
+  if (saved?.running && saved.game?.v === VERSION) { game = saved.game; design = !!saved.design; back = 'play'; openPause(); back = 'play'; $('leave').hidden = false; $('restart').hidden = !design; $('kept').hidden = design; $('designBox').hidden = !design; $('pause').querySelector('h2').textContent = 'Pause'; $('resume').textContent = 'Weiter'; }
   else setMode('title');
   requestAnimationFrame((t) => { last = t; frame(t); });
 }

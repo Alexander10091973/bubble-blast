@@ -5,14 +5,11 @@ const KEYS = {
 };
 const DEAD = 9, REACH = 40;
 
-/** Welcher Knopf ist gemeint? Springen nur direkt auf seinem Knopf, denn ein falscher Sprung kostet Herzen.
- *  Pusten auch knapp daneben. Weiter weg passiert nichts ('none').
- *  now: der Knopf, auf dem der Finger schon liegt. Er bleibt, bis der Finger wirklich auf dem anderen ist. */
+/** Welcher Knopf ist getroffen? Jeder zählt bis einschließlich Rand, die Fläche daneben ist neutral ('none').
+ *  now: der Knopf, auf dem der Finger schon liegt. Er bleibt gedrückt, auch wenn der Finger etwas abrutscht. */
 export function padAt(x, y, jump, blow, now = 'none') {
-  const off = (b) => (Math.hypot(x - b.x, y - b.y) - b.r) / b.r; // 0 = Rand, 1 = noch einmal so weit weg
-  if (now === 'blow') return off(jump) <= 0 ? 'jump' : now;
-  if (now === 'jump') return off(blow) <= 0 ? 'blow' : now;
-  return off(jump) <= 0.1 ? 'jump' : off(blow) <= 1.2 ? 'blow' : 'none';
+  const on = (b) => Math.hypot(x - b.x, y - b.y) <= b.r + 1;
+  return on(jump) ? 'jump' : on(blow) ? 'blow' : now;
 }
 
 export function createInput({ layer, stick, padJump, padBlow, onDevice, onPause, onMenu }) {
@@ -34,8 +31,8 @@ export function createInput({ layer, stick, padJump, padBlow, onDevice, onPause,
     e.preventDefault();
     const x = e.clientX, y = e.clientY, stickSide = (x < innerWidth / 2) !== swap;
     const power = pads.power && Math.hypot(x - pads.power.x, y - pads.power.y) < pads.power.r + 5; // eng, damit man sie nicht aus Versehen auslöst
-    const byBlow = Math.hypot(x - pads.blow.x, y - pads.blow.y) < pads.blow.r * 1.5; // hochkant reicht Pusten bis an die Stickhälfte
-    const role = power ? 'power' : stickSide && !byBlow ? 'stick' : padAt(x, y, pads.jump, pads.blow);
+    const pad = padAt(x, y, pads.jump, pads.blow); // zuerst, denn hochkant reicht Pusten bis in die Stickhälfte
+    const role = power ? 'power' : pad === 'none' && stickSide ? 'stick' : pad;
     if (role === 'stick' && [...touches.values()].some((t) => t.role === 'stick')) return;
     touches.set(e.pointerId, { role, x, y, ox: x, oy: y });
     if (role in edge) edge[role] = true;

@@ -422,10 +422,12 @@ function chest(g, x, y, k = 1, open = false) { // Schatztruhe, Unterkante bei y
   g.fillStyle = '#ffd93b'; box(g, -13.5, -13.5, 27, 2.8, 1); box(g, -3, -15, 6, 7.5, 1.6); g.fillStyle = C.ink; oval(g, 0, -11.6, 1.2, 1.5);
   g.restore();
 }
-/** Farbaufgabe: Bilder in der richtigen Reihenfolge, am Ende die Truhe. time: Schritte seit dem Betreten des Raums; zu Beginn ist sie groß, dann klein oben in der Mitte. */
-export function orderBar(g, o, time, t) {
-  const q = Math.max(0, Math.min(1, (time - 150) / 30)), k = 2 - q, gap = 27, n = o.kinds.length, y = 104 - 81 * q;
-  g.save(); g.translate(W / 2, y); g.scale(k, k);
+/** Farbaufgabe: Bilder in der richtigen Reihenfolge, am Ende die Truhe. time: Schritte seit dem Betreten des Raums.
+ *  Zu Beginn ist sie groß bei from, dann wandert sie nach to, beides { x, y, k }. */
+export const orderSize = (o) => ({ width: o.kinds.length * 27 + 28, height: 24 });
+export function orderBar(g, o, time, t, from, to) {
+  const q = Math.max(0, Math.min(1, (time - 150) / 30)), mix = (a, b) => a + (b - a) * q, k = mix(from.k, to.k), gap = 27, n = o.kinds.length;
+  g.save(); g.translate(mix(from.x, to.x), mix(from.y, to.y)); g.scale(k, k);
   if (o.failed) g.globalAlpha = 0.55;
   const x0 = -n * gap / 2;
   g.fillStyle = '#fff6dfee'; g.strokeStyle = C.ink; g.lineWidth = 1.4; g.beginPath(); g.roundRect(x0 - 13, -11, n * gap + 26, 22, 11); g.fill(); g.stroke();

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { padAt, placePads } from '../src/input.js';
+import { padAt, placePads, placeBar } from '../src/input.js';
 
 test('Touch: Knöpfe zählen bis zum Rand, daneben ist neutral', () => {
   const jump = { x: 328, y: 700, r: 46 }, blow = { x: 232, y: 714, r: 38 }; // hochkant, 390 breit
@@ -26,4 +26,17 @@ test('Touch: In keinem Format und keiner Größe überlappen sich die Knöpfe', 
     assert.ok(p.k > k * 0.75, `${name}: nur noch ${p.k.toFixed(2)}`);
     assert.equal(padAt(p.stick.x, p.stick.y, p.jump, p.blow), 'none');
   }
+});
+
+test('Farbreihenfolge: findet neben dem Spielfeld einen Platz, der keinen Knopf berührt', () => {
+  const size = { width: 109, height: 24 };
+  for (const [w, h] of [[360, 597], [360, 644], [390, 800], [412, 915]]) for (const k of [0.8, 1, 1.2, 1.4]) {
+    const under = 52 + 240 * Math.min(w / 302, (h - 52 - 190 * k) / 240), p = placePads({ w, h, k, portrait: true, under }), pads = [p.jump, p.blow, p.stick];
+    const bar = placeBar({ w, h, portrait: true, under, ...size, pads });
+    assert.ok(bar && bar.y - 12 * bar.k >= under, `${w}x${h} Größe ${k}`);
+    for (const q of pads) assert.ok(Math.hypot(Math.max(0, Math.abs(q.x - bar.x) - 54 * bar.k), Math.max(0, Math.abs(q.y - bar.y) - 12 * bar.k)) >= q.r);
+  }
+  assert.equal(placeBar({ w: 640, h: 480, portrait: false, side: 0, ...size, pads: [] }), null);
+  const pc = placeBar({ w: 1280, h: 720, portrait: false, side: 160, ...size, pads: [] });
+  assert.ok(pc.x - 55 * pc.k >= 1120 && pc.x + 55 * pc.k <= 1280);
 });

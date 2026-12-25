@@ -45,6 +45,21 @@ export function placePads({ w, h, k: wish, portrait, under = 0, side = 0, swap =
   }
 }
 
+/** Freier Platz außerhalb des Spielfelds für eine Anzeige von width x height (bei k = 1), die keinen der Knöpfe berührt. Sonst null.
+ *  Hochkant direkt unter dem Spielfeld, möglichst in der Mitte; quer im rechten Rand unter der Pausentaste. */
+export function placeBar({ w, h, portrait, under = 0, side = 0, top = 0, width, height, pads }) {
+  const free = (x, y, k) => pads.every((q) => Math.hypot(Math.max(0, Math.abs(q.x - x) - width * k / 2), Math.max(0, Math.abs(q.y - y) - height * k / 2)) >= q.r + 5);
+  if (portrait) {
+    const k = 1.3, y = under + 8 + height * k / 2, room = w / 2 - width * k / 2 - 8;
+    for (let d = 0; d <= room; d += 4) for (const x of [w / 2 + d, w / 2 - d]) if (free(x, y, k)) return { x, y, k };
+    return null;
+  }
+  const k = Math.min(1.3, (side - 12) / width), x = w - side / 2;
+  if (k < 0.75) return null;
+  for (let y = top + 62 + height * k / 2; y < h - height * k; y += 4) if (free(x, y, k)) return { x, y, k };
+  return null;
+}
+
 export function createInput({ layer, onDevice, onPause, onMenu }) {
   const keys = new Set(), touches = new Map(), edge = { jump: false, blow: false, power: false };
   let pads = null, swap = false, active = false, shown = null, held = {}, padPause = false;

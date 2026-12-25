@@ -3,7 +3,7 @@ import { newGame, step, fireLine, howClose, HURRY, lifeAt, W, H, HEARTS, NO_INPU
 import { ROOMS, WORLDS, PER_WORLD, roomOf } from './level.js';
 import { POWERS, CHOICES, CHEST_FIRE } from './powers.js';
 import { KINDS, make } from './enemies.js';
-import { createInput, placePads } from './input.js';
+import { createInput, placePads, placeBar } from './input.js';
 import { botInput } from './bot.js';
 import * as art from './art.js';
 import * as bossArt from './bossart.js';
@@ -76,7 +76,8 @@ addEventListener('keydown', (e) => {
 });
 
 /* ---- Aufteilung: Spielfeld immer ganz sichtbar, Finger daneben oder darunter ---- */
-function layout() {
+const BAR = 40; // so hoch ist der Streifen für die Farbreihenfolge, wenn sonst nirgends Platz ist
+function layout(strip = 0) {
   const w = innerWidth, h = innerHeight, touch = device === 'touch', k = store.size / 100;
   const css = getComputedStyle(document.documentElement), inset = (v) => parseFloat(css.getPropertyValue(v)) || 0;
   const probe = $('hud'); // sichere Ränder lassen sich nur über ein Element messen
@@ -91,20 +92,26 @@ function layout() {
   } else {
     s = Math.min(w / W, h / H);
     const sides = (w - W * s) / 2 >= 100;
-    if (!sides) s = Math.min(w / W, (h - 54 - top) / H);
-    x = (w - W * s) / 2; y = sides ? (h - H * s) / 2 : 54 + top;
+    if (!sides || strip) s = Math.min(w / W, (h - 54 - top - strip) / H);
+    x = (w - W * s) / 2; y = sides && !strip ? (h - H * s) / 2 : 54 + top;
   }
-  const side = !portrait && x >= 100;
+  const side = !portrait && x >= 100 && !strip;
   probe.className = side ? 'side' : 'top';
   const dpr = Math.min(devicePixelRatio || 1, 2.5);
   stage.width = Math.round(w * dpr); stage.height = Math.round(h * dpr);
+  const under = y + H * s;
   view = { s, x, y, dpr, w, h };
 
-  const at = placePads({ w, h, k, portrait, under: y + H * s, side: portrait ? 0 : x, swap: store.swap, top });
+  const at = placePads({ w, h, k, portrait, under: under + (portrait ? strip : 0), side: portrait ? 0 : x, swap: store.swap, top });
   pads = { ...at, power: showPower() ? at.power : null };
   const power = touch ? at.power : { x: w - 40, y: 96 + top }; // ohne Touch unter der Pausentaste
   $('powerBtn').style.left = `${power.x}px`; $('powerBtn').style.top = `${power.y}px`; $('powerBtn').style.pointerEvents = touch ? 'none' : '';
   $('powerBtn').querySelector('span').textContent = touch ? 'Kraft' : 'E';
+  if (game.order && mode !== 'title') { // die Farbreihenfolge steht außerhalb des Spielfelds
+    const taken = [...(touch ? [at.jump, at.blow, at.stick] : []), ...(showPower() ? [{ ...power, r: 29 * (touch ? at.k : k) + 6 }] : [])];
+    view.bar = strip ? { x: w / 2, y: under + strip / 2, k: 1.2 } : placeBar({ w, h, portrait, under, side: x, top, ...art.orderSize(game.order), pads: taken });
+    if (!view.bar) { layout(BAR); return; }
+  }
   document.documentElement.style.setProperty('--k', touch ? at.k : k);
   $('touch').hidden = !(touch && mode === 'play');
   input.setPads(pads, store.swap);
@@ -126,17 +133,19 @@ function paint() {
   g.scale(px, px); art.paintRoom(g, painted);
 }
 
-/** Touch-Knöpfe über alles malen. */
+/** Farbreihenfolge und Touch-Knöpfe über alles malen, auch neben das Spielfeld. */
 function controls() {
+  const { s, x, y, dpr } = view;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (game.order && view.bar && mode !== 'title' && !slide) art.orderBar(ctx, game.order, game.tick - game.order.since, game.tick, { x: x + W / 2 * s, y: y + 104 * s, k: 2 * s }, view.bar);
   if ($('touch').hidden || !input.shown()) return;
-  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   art.drawPads(ctx, pads, input.shown());
 }
 
 function draw() {
   const { s, x, y, dpr } = view, t = game.tick;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (roomOf(game) !== painted) paint();
+  if (roomOf(game) !== painted) layout(); // malt auch das Raumbild
   ctx.fillStyle = art.lookOf(painted).side; ctx.fillRect(0, 0, stage.width, stage.height);
   ctx.save();
   ctx.setTransform(dpr * s, 0, 0, dpr * s, x * dpr, y * dpr);
@@ -167,7 +176,6 @@ function draw() {
   art.powerBar(ctx, game.powers, POWERS);
   if (game.order) art.orderMarks(ctx, game, t);
   if (mode !== 'title' && !game.bonus) art.wordBar(ctx, game.letters);
-  if (mode !== 'title' && game.order) art.orderBar(ctx, game.order, t - game.order.since, t);
   sparks.draw(ctx);
   ctx.restore();
 }
@@ -428,7 +436,7 @@ for (const [kind, k] of Object.entries(KINDS)) { // und der Monster
   li.append(cv, name, ` ${k.text}.`);
   $('monsters').append(li);
 }
-addEventListener('resize', layout);
+addEventListener('resize', () => layout());
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') openPause(); });
 addEventListener('pagehide', autosave);
 

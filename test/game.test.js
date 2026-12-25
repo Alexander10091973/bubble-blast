@@ -7,6 +7,7 @@ import { POWERS, CHOICES, CHEST_FIRE } from '../src/powers.js';
 import { ROOMS, BONUS, BONUS_AFTER, PER_WORLD, WORLDS, ROWS, COLS, H, TILE, find, useRoom } from '../src/level.js';
 import { move, JUMP } from '../src/physics.js';
 import { botInput } from '../src/bot.js';
+import { bossParts } from '../src/boss.js';
 
 // Für die Regeltests ein fester Übungsraum an Stelle von Raum 2, damit neue Karten sie nicht stören.
 const real = [...ROOMS];
@@ -465,6 +466,26 @@ test('Drache: Atem schiebt ohne zu verletzen, der Blitz trifft nur auf der Linie
     const g = attack('bolt', { angle: Math.PI / 2 }, (b) => ({ x: b.x + off, y: 224 }));
     run(g, 12); assert.equal(g.player.hearts, hearts, `${off} neben der Linie`);
   }
+});
+
+test('Drache: nur am Kopf verletzbar, der ganze Körper tut weh', () => {
+  const g = newGame(1, { room: 49 }), b = g.bosses[0], p = g.player;
+  Object.assign(b, { rest: 9999 }); Object.assign(p, { x: 30, y: 224 });
+  const at = (i) => { const [x, y] = bossParts(b)[i]; return { x, y }; };
+  g.bubbles = [{ ...bubble(900, 0, 0, 1), fly: 0, vx: 0, ...at(8) }];
+  assert.ok(run(g, 1).includes('clink')); assert.equal(b.foam, 0);
+  g.bubbles = [{ ...bubble(901, 0, 0, 1), fly: 0, vx: 0, ...at(0) }];
+  run(g, 1); assert.equal(b.foam, 1);
+  const tail = at(9); Object.assign(p, { x: tail.x, y: tail.y + 10, vy: 0, safe: 0 }); g.bubbles = [];
+  run(g, 1); assert.equal(p.hearts, HEARTS - 1);
+});
+
+test('Drache: Der Schwanzschwung kommt nur aus der Nähe, mit Vorwarnung, und trifft den, der stehen bleibt', () => {
+  const start = (dist) => { const g = newGame(1, { room: 49 }), b = g.bosses[0]; b.ph = 0.4; run(g, 1); const [x, y] = bossParts(b)[3]; Object.assign(b, { rest: 1 }); g.camp.t = 0; return { g, b, spot: { x: x + 5, y: y + dist, vx: 0, vy: 0, safe: 0 } }; };
+  const far = start(130); Object.assign(far.g.player, far.spot); far.g.player.y = 224; far.g.player.x = 20; run(far.g, 1); assert.notEqual(far.b.act, 'tail');
+  const { g, b, spot } = start(90); let warned = 0, hit = 0;
+  for (let i = 0; i < 140 && !hit; i++) { Object.assign(g.player, spot); run(g, 1); if (b.act === 'tail' && b.aim) { warned++; assert.equal(g.player.hearts, HEARTS, 'beim Ausholen harmlos'); } hit = HEARTS - g.player.hearts; }
+  assert.ok(warned >= 60, `nur ${warned} Schritte Vorwarnung`); assert.equal(hit, 1);
 });
 
 test('Aufmunterung: fast geschafft und knapp nur, wenn es stimmt', () => {

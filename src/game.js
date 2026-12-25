@@ -4,7 +4,7 @@ import { move, JUMP } from './physics.js';
 import { KINDS, make, stepEnemy, EW, EH } from './enemies.js';
 import { bubble, stepBubble, mingle, linked, radius, MAX_EMPTY, MAX_STREAM, FULL_LIFE } from './bubbles.js';
 import { POWERS, CHOICES, WHOLE_ROOM, CHEST_FIRE, GIFT_EVERY, GIFT_LIFE, nextPower } from './powers.js';
-import { FIRE_EVERY, FIRE_SHOTS, FIRE_HIT, BOSSES, newBosses, stepBoss, stepAttack, bossParts, bossRadius, calm, FOAM_NEED, FOG_LIFE, BOSS_HELD, CAMP_ROOM, SPIT_EVERY, MAX_HELPERS, dashOff } from './boss.js';
+import { FIRE_EVERY, FIRE_SHOTS, FIRE_HIT, BOSSES, newBosses, stepBoss, stepAttack, bossParts, stings, NECK, bossRadius, calm, FOAM_NEED, FOG_LIFE, BOSS_HELD, CAMP_ROOM, SPIT_EVERY, MAX_HELPERS, dashOff } from './boss.js';
 
 export const VERSION = 4; // Aufbau des Zustands; ältere Zwischenstände werden verworfen
 export const PW = 13, PH = 20, HEARTS = 3, MAX_HEARTS = 5;
@@ -192,7 +192,7 @@ export function fireLine(g) {
   if (!nearestBoss(g)) return { points, free: true, blind };
   for (let d = 8, far = b ? Math.hypot(b.x - p.x, b.y - p.y + 11) - bossRadius(b) : W; d < far; d += 4) {
     const x = p.x + Math.cos(a) * d, y = p.y - 11 + Math.sin(a) * d;
-    if (solid(x, y)) return { points, free: blind, blind };
+    if (solid(x, y) || (b && touching(g, x, y, 6) === b && armored(b, x, y, 6))) return { points, free: blind, blind };
     points.push([x, y]);
   }
   return { points, free: true, blind };
@@ -379,7 +379,7 @@ function stepShots(g) {
     if (s.kind === 'fireball' && solid(s.x, s.y)) { emit(g, 'fizzle', { x: s.x - s.vx, y: s.y - s.vy }); s.x = -99; continue; } // Plattformen und Mauern sind Deckung
     sweepNear(g, s.x, s.y, 13, 13);
     const b = touching(g, s.x, s.y, 6);
-    if (b) { foam(g, b, s.kind === 'fireball' ? FIRE_HIT : 3); s.x = -99; }
+    if (b) { strike(g, b, s.x, s.y, 6, s.kind === 'fireball' ? FIRE_HIT : 3); s.x = -99; }
   }
   g.shots = g.shots.filter((s) => s.x > TILE + 4 && s.x < W - TILE - 4 && s.y > 0 && s.y < H);
 }
@@ -395,7 +395,7 @@ function stepDrops(g) {
     if (d.y < y - 100) d.life = 0; // unten hinausgelaufen
     sweepNear(g, d.x, d.y - 4, 11, 12);
     const b = touching(g, d.x, d.y, 4);
-    if (b) { foam(g, b, 1); d.life = 0; }
+    if (b) { strike(g, b, d.x, d.y, 4, 1); d.life = 0; }
     if (d.kind === 'fire' && d.ground) {
       d.life = 0;
       for (let i = -3; i <= 3; i++) {
@@ -537,7 +537,11 @@ function stepBalls(g) {
 
 /* ---- Endgegner ---- */
 const nearestBoss = (g) => g.bosses.filter((b) => !b.held).sort((a, b) => Math.hypot(a.x - g.player.x, a.y - g.player.y) - Math.hypot(b.x - g.player.x, b.y - g.player.y))[0];
+/** Welcher Endgegner wird hier berührt? Schuppen (alles hinter dem Hals) schützen den Drachen. */
 const touching = (g, x, y, r) => g.bosses.find((b) => !b.held && bossParts(b).some(([bx, by, br]) => Math.hypot(bx - x, by - y) < br + r));
+const armored = (b, x, y, r) => !bossParts(b).slice(0, NECK).some(([bx, by, br]) => Math.hypot(bx - x, by - y) < br + r);
+/** Treffer mit n Schaum; an den Schuppen prallt er ab. */
+function strike(g, b, x, y, r, n) { if (armored(b, x, y, r)) emit(g, 'clink', { x, y }); else foam(g, b, n); }
 function foam(g, b, n) {
   if (b.held) return;
   b.foam += b.daze ? n * 2 : n; // benommen: Schaum haftet doppelt
@@ -566,7 +570,8 @@ function bossTurn(g) {
     for (const q of g.bubbles) {
       if (!plain(q) || touching(g, q.x, q.y, 6) !== b) continue;
       burst(g, q);
-      if (!b.cool) { b.cool = 7; foam(g, b, 1); }
+      if (armored(b, q.x, q.y, 6)) emit(g, 'clink', { x: q.x, y: q.y });
+      else if (!b.cool) { b.cool = 7; foam(g, b, 1); }
     }
     sweepDead(g);
     if (!frozen && !b.held && g.phase === 'play') stepAttack(b, g, api, g.bosses.some((o) => o !== b && (o.aim || o.doing)));
@@ -577,7 +582,7 @@ function bossTurn(g) {
     }
     if (g.phase === 'over') return;
     if (!b.held) {
-      const hit = bossParts(b).find(([x, y, r]) => Math.hypot(x - p.x, y - (p.y - PH / 2)) < r + 3);
+      const hit = bossParts(b).find(([x, y, r], i) => stings(b, i) && Math.hypot(x - p.x, y - (p.y - PH / 2)) < r + 3);
       if (hit && (b.daze || (b.act === 'dive' && b.doing))) dashOff(b, p); // getroffen: Er ist nicht benommen, sondern haut gleich wieder ab
       if (hit && !p.safe) wound(g, hit[0]);
     } else if (!p.ground && Math.hypot(b.x - p.x, b.y - (p.y - PH / 2)) <= bossRadius(b) + 9) popBoss(g, b);

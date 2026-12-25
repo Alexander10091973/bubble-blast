@@ -12,14 +12,15 @@ export const FOAM_NEED = 14, BOSS_HELD = 420, SPIT_EVERY = 420, MAX_HELPERS = 3,
 export const FIRE_EVERY = 600, FIRE_SHOTS = 3, FIRE_HIT = 4;
 
 /* r, grow: Radius bei Stufe 0 und Zuwachs je Stufe. attacks: Angriffe der Reihe nach, siehe ATTACKS. low: tiefer kommt er nicht,
-   am Boden ist man also vor Berührung sicher. helpers: Obergrenze herbeigerufener Monster, fireEvery: Abstand der Feuer, sonst MAX_HELPERS und FIRE_EVERY. */
+   am Boden ist man also vor Berührung sicher. helpers: Obergrenze herbeigerufener Monster, fireEvery: Abstand der Feuer, sonst MAX_HELPERS und FIRE_EVERY.
+   near: Angriff, der dazwischen kommt, wenn der Otter in der Nähe ist. */
 export const BOSSES = {
   lump: { r: 15, grow: 3, stages: 3, speed: 1, camp: 'dive' },
   king: { r: 15, grow: 3, stages: 3, speed: 0.85, attacks: ['fan', 'callMix', 'geyser'], camp: 'geyser', pause: 170, low: 172, helpers: 4, fireEvery: 900 },
   zisch: { r: 13, grow: 3, stages: 2, speed: 0.8, attacks: ['flames', 'callTwo'], camp: 'dive', pause: 240, low: 166 },
   zasch: { r: 13, grow: 3, stages: 2, speed: 0.8, attacks: ['callOne', 'pair'], camp: 'dive', pause: 240, low: 166 },
   ghost: { r: 14, grow: 2, stages: 4, speed: 0.9, attacks: ['vanish', 'fan', 'callMix'], camp: 'haunt', pause: 80, low: 168, helpers: 4, fireEvery: 1200 },
-  dragon: { r: 14, grow: 1, stages: 4, speed: 1, attacks: ['wind', 'bolt', 'fog', 'bolt'], camp: 'wind', pause: 125 },
+  dragon: { r: 14, grow: 1, stages: 3, speed: 1.1, attacks: ['wind', 'bolt', 'fog', 'bolt'], near: 'tail', camp: 'wind', pause: 125, fireEvery: 1200 },
 };
 const CAST = [['lump'], ['king'], ['zisch', 'zasch'], ['ghost'], ['dragon']];
 export const bossRadius = (b) => BOSSES[b.kind].r + b.stage * BOSSES[b.kind].grow;
@@ -33,20 +34,30 @@ export const newBosses = (level) => CAST[level - 1].map((kind, i) => {
 /* ---- Der Drache schlängelt auf einer festen Bahn, der Körper folgt dem Kopf ---- */
 const onPath = (ph) => ({ x: W / 2 + 108 * Math.sin(ph), y: 88 + 36 * Math.sin(2 * ph + 0.6) });
 export const SEGMENTS = 11;
+/** Der Schwanz schwingt um das Glied HIP. NECK: so viele Glieder zählen als Kopf, nur dort ist der Drache verletzbar. */
+export const HIP = 3, NECK = 2, TAIL_NEAR = 100, TAIL_REACH = 120, SWING = 0.9;
 /** Trefferflächen [x, y, Radius], Kopf zuerst. */
 export function bossParts(b) {
   const parts = [[b.x, b.y, bossRadius(b)]];
   if (b.kind === 'dragon') for (let i = 1; i <= SEGMENTS; i++) {
-    const q = onPath(b.ph - i * 0.115);
-    parts.push([q.x + b.ox, q.y + b.oy + Math.sin(b.t / 14 - i * 0.8) * 3, 11 - i * 0.45]);
+    const q = onPath(b.ph - i * 0.115), c = i > HIP ? b.curl ?? 0 : 0;
+    let x = q.x + b.ox, y = q.y + b.oy + Math.sin(b.t / 14 - i * 0.8) * 3;
+    if (c) { // beim Schwung streckt sich der Schwanz, die Spitze hinkt etwas nach
+      const [hx, hy] = parts[HIP], n = i - HIP, a = b.swing - b.side * n * 0.05;
+      x += (hx + Math.cos(a) * n * 14 - x) * c; y += (hy + Math.sin(a) * n * 14 - y) * c;
+    }
+    parts.push([x, y, 11 - i * 0.45]);
   }
   return parts;
 }
+/** Tut dieses Glied weh? Beim Ausholen und Zurückziehen ist der Schwanz harmlos, gefährlich ist nur der Schwung selbst. */
+export const stings = (b, i) => i <= HIP || !b.curl || (b.act === 'tail' && b.doing > 0);
 export const facing = (b) => (b.kind === 'dragon' ? (b.act && (b.aim || b.doing) && b.dir ? b.dir : Math.cos(b.ph) >= 0 ? 1 : -1) : Math.sign(b.vx) || 1);
 
 export function stepBoss(b, frozen) {
   b.t++;
   if (b.cool) b.cool--;
+  if (b.curl && b.act !== 'tail') b.curl = Math.max(0, b.curl - 0.05);
   if (b.held) {
     b.held--;
     if (b.kind === 'dragon') { b.ox += (W / 2 - b.x) * 0.012; b.oy += (108 - b.y) * 0.012; place(b); } // in Reichweite treiben
@@ -57,7 +68,7 @@ export function stepBoss(b, frozen) {
   if (frozen) return;
   if (b.daze > 0) { b.daze--; return; }
   if (b.doing && b.act === 'dive') return; // der Sturzflug bewegt ihn selbst
-  const { stages, speed } = BOSSES[b.kind], still = b.act === 'bolt' ? 0 : 0.35;
+  const { stages, speed } = BOSSES[b.kind], still = b.act === 'bolt' || b.act === 'tail' ? 0 : 0.35;
   const v = speed * (1 + (stages - b.stage) * (b.kind === 'dragon' ? 0.2 : 0.35)) * (b.aim || b.doing ? still : 1) * (b.flee > 0 ? 3 : 1);
   if (b.flee > 0) b.flee--;
   if (b.kind === 'dragon') { b.ph += 0.0105 * v; b.ox *= 0.985; b.oy *= 0.985; place(b); return; }
@@ -112,6 +123,13 @@ const ATTACKS = {
     if (inWind(b, p.x, p.y - 10)) p.vx += b.dir * (p.ground ? 0.9 : 0.6);
     for (const q of g.bubbles) if (inWind(b, q.x, q.y)) q.vx += b.dir * 0.22;
   }, fire(b, g, api) { api.emit('wind'); } },
+  // Schwanzschwung: holt sichtbar aus und fegt dann durch den angezeigten Bogen
+  tail: { aim: 80, can(g, b) { const [x, y] = bossParts(b)[HIP]; return !b.curl && Math.hypot(g.player.x - x, g.player.y - 10 - y) < TAIL_NEAR; }, begin(b, g) {
+    const [x, y] = bossParts(b)[HIP];
+    b.angle = Math.atan2(g.player.y - 10 - y, g.player.x - x); b.side = Math.cos(b.angle) < 0 ? 1 : -1; b.swing = b.angle - b.side * SWING; b.curl = 0;
+  }, aiming(b) { b.curl = Math.min(1, b.curl + 0.03); }, time: 26, fire(b, g, api) { b.curl = 1; api.emit('tail'); }, during(b) {
+    const k = 1 - b.doing / 26; b.swing = b.angle + b.side * SWING * (2 * k * k * (3 - 2 * k) - 1);
+  } },
   fog: { aim: 40, can: (g) => g.fogs.length < 2, begin(b, g) { b.dir = Math.sign(g.player.x - b.x) || 1; }, fire(b, g, api) { api.fog(b); } },
   // Blitz: erst folgt die Ziellinie, dann steht sie fest, dann schlägt er ein
   bolt: { aim: 95, can: far, begin(b, g) { b.dir = Math.sign(g.player.x - b.x) || 1; }, aiming(b, g) {
@@ -150,10 +168,11 @@ export function stepAttack(b, g, api, busy) {
     return;
   }
   if (b.rest > 0) return;
+  const { near } = BOSSES[b.kind], close = near && b.last !== near && ATTACKS[near].can(g, b); // nie zweimal hintereinander
   for (let i = 0; i < attacks.length; i++) {
-    const name = attacks[b.turn++ % attacks.length], a = ATTACKS[name];
+    const name = close ? near : attacks[b.turn++ % attacks.length], a = ATTACKS[name];
     if (a.can && !a.can(g, b)) continue;
-    b.act = name; b.aim = a.aim; a.begin?.(b, g);
+    b.act = b.last = name; b.aim = a.aim; a.begin?.(b, g);
     api.emit('aim', { x: b.x, y: b.y });
     return;
   }

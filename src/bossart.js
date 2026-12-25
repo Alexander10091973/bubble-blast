@@ -1,7 +1,7 @@
 // Bilder der Endgegner und ihrer Angriffe.
 import { TAU, C, oval, box, line, face, film } from './art.js';
 import { TILE, W, H } from './level.js';
-import { BOSSES, FOAM_NEED, FOG_LIFE, FOG_R, LOCK, GEYSER, windWidth, bossParts, bossRadius, facing } from './boss.js';
+import { BOSSES, FOAM_NEED, FOG_LIFE, FOG_R, LOCK, GEYSER, windWidth, HIP, TAIL_REACH, SWING, bossParts, bossRadius, facing } from './boss.js';
 
 const lump = (g, r, q, color, off = 0) => { g.fillStyle = color; for (let i = 0; i < 8; i++) { const v = i / 8 * TAU + 0.3; oval(g, Math.cos(v) * r * 0.62, Math.sin(v) * r * 0.62 + off, q, q); } oval(g, 0, off, r * 0.8, r * 0.8); };
 const shape = (g, color, pts, r) => { g.fillStyle = color; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x * r, y * r) : g.moveTo(x * r, y * r))); g.closePath(); g.fill(); };
@@ -48,8 +48,12 @@ function dragon(g, b, t, frost) {
   for (let i = parts.length - 1; i > 0; i--) { // Schwanz zuerst
     const [x, y, q] = parts[i], [px, py] = parts[i - 1], a = Math.atan2(py - y, px - x);
     g.save(); g.translate(x, y); g.rotate(a);
-    if (i === parts.length - 1) shape(g, '#ff4f3d', [[0, 0], [-2.6, -1.2], [-1.6, 0], [-2.8, 1]], q);
-    g.fillStyle = '#ff4f3d'; g.beginPath(); g.moveTo(-q * 0.6, -q * 0.7); g.lineTo(-q * 0.2, -q * 1.6); g.lineTo(q * 0.6, -q * 0.7); g.fill();
+    if (i === parts.length - 1) { // Stachelkugel an der Spitze
+      for (let k = 0; k < 8; k++) { g.save(); g.rotate(k * TAU / 8 + t / 30); shape(g, '#ffe9b0', [[1.05, -0.45], [2.1, 0], [1.05, 0.45]], q); g.restore(); }
+      g.fillStyle = '#b3172b'; oval(g, 0, 1, q * 1.4, q * 1.4); g.fillStyle = '#ff4f3d'; oval(g, 0, 0, q * 1.3, q * 1.3); g.fillStyle = '#ff9a8a'; oval(g, -q * 0.4, -q * 0.5, q * 0.4, q * 0.25);
+      g.restore(); continue;
+    }
+    g.fillStyle = '#ff4f3d'; g.beginPath(); g.moveTo(-q * 0.6, -q * 0.7); g.lineTo(-q * 0.2, -q * 1.8); g.lineTo(q * 0.6, -q * 0.7); g.fill();
     g.fillStyle = '#0a6b4c'; oval(g, 0, 1.4, q * 1.12, q); g.fillStyle = i % 2 ? jade : '#2cc795'; oval(g, 0, 0, q * 1.12, q);
     g.fillStyle = gold; oval(g, 0, q * 0.5, q * 0.72, q * 0.36);
     g.restore();
@@ -149,6 +153,14 @@ export function drawAttacks(g, game, t) {
       const c = Math.cos(b.angle ?? 0), s = Math.sin(b.angle ?? 0), at = (q) => [b.x + c * q, b.y + s * q], set = b.aim <= LOCK;
       if (b.aim) { g.save(); g.setLineDash(set ? [] : [4, 6]); line(g, set ? (Math.floor(t / 4) % 2 ? '#ff3b1f' : '#ffe600') : '#ffffffcc', set ? 2.6 : 1.8, [at(18), at(400)]); g.restore(); }
       else { const pts = Array.from({ length: 26 }, (_, i) => { const [x, y] = at(16 + i * 15), z = i ? ((i + (t >> 1)) % 2 ? 6 : -6) : 0; return [x - s * z, y + c * z]; }); line(g, C.ink, 9, pts); line(g, '#ffe600', 6, pts); line(g, '#ffffff', 2.4, pts); }
+    }
+    if (b.act === 'tail') { // Bogen, durch den der Schwanz gleich fegt; der Pfeil zeigt die Richtung
+      const [x, y] = bossParts(b)[HIP], R = TAIL_REACH + 6, from = b.angle - SWING, to = b.angle + SWING, hot = b.aim < 30;
+      g.save(); g.translate(x, y);
+      g.fillStyle = b.doing ? '#ffffff30' : hot && Math.floor(t / 4) % 2 ? '#ff3b1f5c' : '#ff3b1f30'; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R, from, to); g.closePath(); g.fill();
+      g.strokeStyle = b.doing ? '#ffffff' : '#ff3b1f'; g.lineWidth = 2.4; g.setLineDash(b.doing ? [] : [6, 5]); g.beginPath(); g.arc(0, 0, R, from, to); g.stroke(); g.setLineDash([]);
+      if (b.aim) { const a = b.angle + b.side * SWING * (1 - (b.aim % 36) / 18); g.rotate(a); g.translate(R * 0.75, 0); g.scale(1, b.side); shape(g, '#ffffff', [[-0.7, -0.6], [0, 0.8], [0.7, -0.6]], 9); }
+      g.restore();
     }
     if (b.act === 'wind') { // beim Luftholen strömt es zu ihm hin, dann schräg von ihm weg
       g.save(); g.translate(b.x, b.y); g.rotate(b.angle);

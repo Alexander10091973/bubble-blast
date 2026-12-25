@@ -9,7 +9,7 @@ import * as art from './art.js';
 import * as bossArt from './bossart.js';
 import * as audio from './audio.js';
 import { setMusic, tempo } from './music.js';
-import { keepGame, keptGame } from './save.js';
+import { keepGame, keptGame, reach, reachedWorld } from './save.js';
 import * as online from './online.js';
 import { platform, findUpdate, apkUrl } from './install.js';
 
@@ -240,6 +240,7 @@ function react(ev) {
   if (ev.type === 'vanish') sparks.burst(ev.x, ev.y, 18, 18, ['#ffffff', '#cfc4ff']);
   if (ev.type === 'bossHeld') { sparks.text(W / 2, 92, 'Eingeschäumt!', true, 90); sparks.text(W / 2, 110, 'Spring hinein!', false, 90); }
   if (ev.type === 'bossPop') { sparks.burst(ev.x, ev.y, 34, ev.r, ['#ff3b5c', '#ffd93b', '#4fd35f', '#35b6ff', '#ffffff']); sparks.text(ev.x, ev.y, ev.points.toLocaleString('de-DE'), true); if (real) buzz(150); }
+  if (ev.type === 'clear' && real && !design && ev.world && reach(game.room + 1)) sparks.text(W / 2, 120, `Neuer Startpunkt: Raum ${game.room + 2}`, false, 200);
   if (ev.type === 'clear') sparks.text(W / 2, 100, ev.world ? `Welt ${ev.world} geschafft!` : game.skip ? 'Hui!' : game.bonus ? 'Weiter geht es!' : 'Sauber!', true);
 }
 
@@ -270,8 +271,24 @@ function start(g) {
 /** Laufende Partie sichern, damit man jederzeit aufhören kann. Der Design-Modus lässt den Spielstand in Ruhe. */
 function autosave() { if (mode === 'play' || mode === 'pick' || (mode === 'pause' && back === 'play')) keepNow(); }
 function keepNow() { if (!design) keepGame(game); }
-/** Neu in Raum 1; im Design-Modus wieder im selben Raum. */
-const again = () => start(newGame(Date.now(), design && game.phase !== 'won' ? { ...game.entry, god: game.god } : { god: design && game.god }));
+const worldStart = () => (game.phase === 'won' ? 0 : game.room - (game.room % PER_WORLD));
+/** Neu am Anfang der Welt, in der es zu Ende ging, ohne Punkte und mit drei Herzen; im Design-Modus wieder im selben Raum. */
+const again = () => start(newGame(Date.now(), design ? (game.phase !== 'won' ? { ...game.entry, god: game.god } : { god: game.god }) : { room: worldStart() }));
+/** Startpunkt wählen: der Anfang jeder erreichten Welt. */
+function openWorlds(note = 'Du beginnst mit drei Herzen und null Punkten.') {
+  $('worldNote').textContent = note;
+  $('worldList').replaceChildren(...WORLDS.slice(0, reachedWorld() + 1).map((title, i) => {
+    const b = document.createElement('button'), name = document.createElement('span'), at = document.createElement('small');
+    name.textContent = `Welt ${i + 1}: ${title}`; at.textContent = `ab Raum ${i * PER_WORLD + 1}`;
+    b.classList.toggle('on', i === reachedWorld());
+    b.append(name, at);
+    b.onclick = () => { $('worlds').hidden = true; design = false; start(newGame(Date.now(), { room: i * PER_WORLD })); };
+    return b;
+  }));
+  $('worlds').hidden = false;
+}
+$('closeWorlds').onclick = () => { $('worlds').hidden = true; };
+$('other').onclick = () => openWorlds();
 /** Design-Modus: beliebigen Raum testen. */
 function test(room) { design = true; start(newGame(Date.now(), { room, god: store.god })); }
 function openPause() { $('designBox').hidden = !design || mode === 'title'; back = mode; $('restart').hidden = !design || mode === 'title'; $('leave').hidden = mode === 'title'; $('kept').hidden = design || mode === 'title'; $('pause').querySelector('h2').textContent = mode === 'title' ? 'Einstellungen' : 'Pause'; $('resume').textContent = mode === 'title' ? 'Fertig' : 'Weiter'; setMode('pause'); autosave(); }
@@ -289,16 +306,19 @@ function finish() {
   $('endText').textContent = `${game.score.toLocaleString('de-DE')} Punkte. ` +
     (record ? 'Das ist dein neuer Rekord. ' : `Dein Rekord: ${store.best.toLocaleString('de-DE')}. `) +
     (game.best ? `Vollste Blase: ${game.best}.` : 'Tipp: Spring in die vollen Blasen.');
-  $('again').textContent = design && !won ? `Raum ${game.room + 1} nochmal` : 'Nochmal von vorn';
+  $('again').textContent = design && !won ? `Raum ${game.room + 1} nochmal` : `Nochmal ab Raum ${worldStart() + 1}`;
+  $('other').hidden = design || !reachedWorld();
   setMode('end');
 }
 $('start').onclick = () => {
   const kept = keptGame();
+  if (!kept && reachedWorld()) { openWorlds(); return; }
   design = false;
   if (kept) kept.player.safe = Math.max(kept.player.safe, 120); // kurz geschützt, bis man sich zurechtfindet
   start(kept ?? newGame(Date.now()));
 };
-$('fresh').onclick = () => { // zweimal tippen, denn der alte Spielstand geht verloren
+$('fresh').onclick = () => { // erst nachfragen, denn der alte Spielstand geht verloren
+  if (reachedWorld()) { openWorlds(`Du beginnst mit drei Herzen und null Punkten. Dein Spiel in Raum ${keptGame().room + 1} geht dabei verloren.`); return; }
   if ($('fresh').textContent === 'Neues Spiel') { $('fresh').textContent = 'Wirklich neu anfangen?'; return; }
   design = false; start(newGame(Date.now()));
 };
@@ -380,6 +400,7 @@ $('leaveTop').onclick = async () => { // zweimal tippen, damit es nicht aus Vers
   sure = 0;
   try { await online.leave(); $('nick').value = ''; showTop(); } catch { $('topNote').textContent = 'Das hat nicht geklappt. Bist du online?'; }
 };
+reach(Math.max(keptGame()?.room ?? 0, (online.me().room ?? 1) - 1, (store.open ?? 1) - 1)); // wie weit man vor den Startpunkten schon war
 if (online.enabled()) { online.flush(); addEventListener('online', () => online.flush()); }
 $('resume').onclick = resume; $('openSet').onclick = openPause; $('pauseBtn').onclick = openPause;
 for (const id of ['openHelp', 'pauseHelp']) $(id).onclick = () => { $('help').hidden = false; $('help').scrollTop = 0; };

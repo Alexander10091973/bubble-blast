@@ -1,9 +1,21 @@
-// Unterbrochene Partie: Es gibt genau einen Spielstand. Wer alle Herzen verliert oder gewinnt, beginnt wieder in Raum 1.
+// Unterbrochene Partie: Es gibt genau einen Spielstand. Wer alle Herzen verliert oder gewinnt, beginnt neu,
+// wahlweise am Anfang jeder Welt, die er schon erreicht hat (Startpunkte: Raum 1, 11, 21, 31, 41).
 import { newGame, VERSION } from './game.js';
-import { ROOMS } from './level.js';
+import { ROOMS, PER_WORLD } from './level.js';
 import { APP_VERSION } from './install.js';
 
-const KEY = 'bubble-crush.game';
+const KEY = 'bubble-crush.game', WORLD = 'bubble-crush.world';
+
+/** Höchste erreichte Welt, 0 = nur die erste. */
+export function reachedWorld() {
+  try { return Math.max(0, Math.min(ROOMS.length / PER_WORLD - 1, Math.floor(Number(localStorage.getItem(WORLD))) || 0)); } catch { return 0; }
+}
+/** Raum (ab 0) erreicht: true, wenn damit ein neuer Startpunkt dazukommt. */
+export function reach(room) {
+  const world = Math.floor(room / PER_WORLD);
+  if (!ROOMS[room] || world <= reachedWorld()) return false;
+  try { localStorage.setItem(WORLD, world); return true; } catch { return false; }
+}
 
 /** Partie sichern; eine beendete Partie löscht den Spielstand. */
 export function keepGame(g) {

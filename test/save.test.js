@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, step } from '../src/game.js';
 import { botInput } from '../src/bot.js';
-import { keepGame, keptGame } from '../src/save.js';
+import { keepGame, keptGame, reach, reachedWorld } from '../src/save.js';
 
 const mem = new Map();
 globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) };
@@ -42,4 +42,15 @@ test('Nach einem Update beginnt der laufende Raum neu, Unsinn wird verworfen', (
   const g = keptGame();
   assert.deepEqual([g.room, g.score, g.tick, g.player.hearts], [6, 4000, 0, 2]);
   for (const bad of ['', 'x', '{}', 'null', '{"game":{"room":99}}']) { mem.set(key, bad); assert.equal(keptGame(), null); }
+});
+
+test('Startpunkte: jede erreichte Welt bleibt, auch nach einer Niederlage', () => {
+  mem.clear();
+  assert.equal(reachedWorld(), 0);
+  assert.equal(reach(9), false); // Raum 10 gehört noch zur ersten Welt
+  assert.equal(reach(20), true); assert.equal(reachedWorld(), 2);
+  assert.equal(reach(25), false); assert.equal(reach(0), false); assert.equal(reach(50), false);
+  const g = played(); g.phase = 'over'; keepGame(g);
+  assert.deepEqual([keptGame(), reachedWorld()], [null, 2]);
+  for (const bad of ['', 'x', '-3', '99']) { mem.set('bubble-crush.world', bad); assert.ok(reachedWorld() >= 0 && reachedWorld() <= 4); }
 });

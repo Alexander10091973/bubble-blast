@@ -64,6 +64,8 @@ input:not([type]){flex:1;min-width:0;height:46px;padding:0 14px;border:2px solid
 #powerBtn span{position:absolute;left:50%;top:100%;transform:translate(-50%,-55%);padding:2px 7px;border-radius:9px;background:var(--ink)}
 #powerBtn.glow{animation:glow .7s infinite alternate}@keyframes glow{to{box-shadow:0 0 0 7px #ffd93bcc}}
 #choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}#choices button{height:auto;padding:10px 8px;border-radius:18px;background:#fff;display:grid;justify-items:center;align-content:start;gap:6px}#choices canvas{width:60px;height:60px}#choices small{font:600 14px/1.25 Nunito,system-ui,sans-serif}#choices button.on{background:#ffe88a}
+#worldList{display:grid;gap:8px}#worldList button{height:auto;min-height:52px;padding:8px 18px;border-radius:18px;background:#fff;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left}#worldList button.on{background:#ffd93b}#worldList small{font:600 14px/1.2 Nunito,system-ui,sans-serif;white-space:nowrap}
+@media(max-height:430px){#worldList{grid-template-columns:1fr 1fr}}
 #pickNote:empty{display:none}#pickNote{margin:10px 0 0}
 @media(max-height:430px){#choices{grid-template-columns:repeat(4,1fr)}#choices canvas{width:46px;height:46px}}
 @media(prefers-reduced-motion:reduce){#powerBtn.glow{animation:none;box-shadow:0 0 0 5px #ffd93bcc}}

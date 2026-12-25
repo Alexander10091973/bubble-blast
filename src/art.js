@@ -334,8 +334,8 @@ export function drawFlame(g, f, t) {
 }
 /** Eingesammeltes Feuer kreist über dem Otter. */
 export function drawFires(g, p, t, line) {
-  if (!line.secret) line.points.forEach(([x, y], i) => { if (i > 3 && i % 3 === 0) { g.fillStyle = line.free ? '#ff7a2ecc' : '#8a8a9a99'; oval(g, x, y, 1.5, 1.5); } });
-  if (!line.secret && !line.free && line.points.length) { // Deckung im Weg
+  line.points.forEach(([x, y], i) => { if (i > 3 && i % 3 === 0) { g.fillStyle = line.free ? '#ff7a2ecc' : '#8a8a9a99'; oval(g, x, y, 1.5, 1.5); } });
+  if (!line.free && line.points.length) { // Deckung im Weg
     const [x, y] = line.points[line.points.length - 1];
     g.strokeStyle = '#e0364f'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 4, y - 4); g.lineTo(x + 4, y + 4); g.moveTo(x + 4, y - 4); g.lineTo(x - 4, y + 4); g.stroke();
   }

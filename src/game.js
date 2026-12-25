@@ -181,18 +181,21 @@ function stepPlayer(g, input) {
     if (g.tub) fillTub(g);
   }
 }
-const fireAngle = (g) => { const p = g.player, b = nearestBoss(g); return b ? Math.atan2(b.y - p.y + 11, b.x - p.x) : p.dir > 0 ? 0 : Math.PI; };
+/** Feuer fliegt von selbst zum nächsten sichtbaren Endgegner, sonst geradeaus. */
+const fireAt = (g) => { const b = nearestBoss(g); return b?.gone ? null : b; };
+const fireAngle = (g) => { const p = g.player, b = fireAt(g); return b ? Math.atan2(b.y - p.y + 11, b.x - p.x) : p.dir > 0 ? 0 : Math.PI; };
 const solid = (x, y) => tileAt(Math.floor(x / TILE), Math.floor(y / TILE)) !== ' ';
-/** Flugbahn der nächsten Feuerkugel auf einen Endgegner: Punkte bis zu ihm oder bis zur Deckung (free: false). */
+/** Flugbahn der nächsten Feuerkugel im Bosskampf: Punkte bis zum Gegner oder bis zur Deckung (free: false).
+ *  Ist er unsichtbar, zeigt sie nur geradeaus (blind) und verrät ihn nicht. */
 export function fireLine(g) {
-  const p = g.player, b = nearestBoss(g), a = fireAngle(g), points = [];
-  if (!b) return { points, free: true };
-  for (let d = 8, far = Math.hypot(b.x - p.x, b.y - p.y + 11) - bossRadius(b); d < far; d += 4) {
+  const p = g.player, b = fireAt(g), a = fireAngle(g), points = [], blind = !b;
+  if (!nearestBoss(g)) return { points, free: true, blind };
+  for (let d = 8, far = b ? Math.hypot(b.x - p.x, b.y - p.y + 11) - bossRadius(b) : W; d < far; d += 4) {
     const x = p.x + Math.cos(a) * d, y = p.y - 11 + Math.sin(a) * d;
-    if (solid(x, y)) return { points, free: false, secret: b.gone > 0 };
+    if (solid(x, y)) return { points, free: blind, blind };
     points.push([x, y]);
   }
-  return { points, free: true, secret: b.gone > 0 }; // das unsichtbare Gespenst verrät die Linie nicht
+  return { points, free: true, blind };
 }
 /** Jede Blase füllt den Waschzuber. Läuft er über, klettert ein Monster heraus, das keine Punkte bringt. */
 function fillTub(g) {

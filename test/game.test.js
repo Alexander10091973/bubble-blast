@@ -414,14 +414,14 @@ test('Der Klumpen: einschäumen, hineinspringen, dreimal', () => {
 /** Bosskampf Schritt für Schritt; der Otter steht still und ist unverwundbar. */
 const watch = (room, n, look) => { const g = newGame(4, { room, god: true }); for (let i = 0; i < n; i++) { step(g, NO_INPUT); look(g, i); } return g; };
 
-test('Endgegner: nie zwei Angriffe zugleich, jeder kündigt sich an, höchstens drei Helfer (Blubberkönig vier)', () => {
+test('Endgegner: nie zwei Angriffe zugleich, jeder kündigt sich an, höchstens drei Helfer (manche vier)', () => {
   for (const room of [19, 29, 39, 49]) {
     const acts = new Set(), before = new Map();
     watch(room, 6000, (g) => {
       if (g.time < 4000) g.camp.t = 0; // erst die normalen Angriffe, dann der gegen Stehenbleiben
       const busy = g.bosses.filter((b) => b.aim || b.doing);
       assert.ok(busy.length <= 1, `Raum ${room + 1}: zwei Angriffe zugleich`);
-      assert.ok(g.enemies.length <= (room === 19 ? 4 : 3), `Raum ${room + 1}: ${g.enemies.length} Helfer`);
+      assert.ok(g.enemies.length <= ([19, 39].includes(room) ? 4 : 3), `Raum ${room + 1}: ${g.enemies.length} Helfer`);
       for (const b of g.bosses) {
         const last = before.get(b.kind) ?? {};
         if (b.act && b.act !== last.act) assert.ok(b.aim >= 39, `${b.act} ohne Vorwarnung`);
@@ -474,6 +474,19 @@ test('Aufmunterung: fast geschafft und knapp nur, wenn es stimmt', () => {
   Object.assign(b, { stage: 2, foam: 10 }); assert.equal(howClose(g), 1);
   const r = newGame(2, { room: 4 }); r.phase = 'over'; assert.equal(howClose(r), 0);
   r.enemies.length = 1; assert.equal(howClose(r), 1);
+});
+
+test('Ist das Gespenst unsichtbar, fliegt Feuer nur geradeaus und die Linie verrät nichts', () => {
+  for (const gone of [100, 0]) {
+    const g = newGame(2, { room: 39, god: true });
+    Object.assign(g.player, { x: 160, y: 224, dir: -1, fire: 1 });
+    Object.assign(g.bosses[0], { x: 235, y: 200, vx: 0, vy: 0, rest: 9999, gone });
+    const { points, blind } = fireLine(g);
+    assert.equal(blind, gone > 0);
+    assert.equal(points.every(([x, y]) => x < 160 && Math.abs(y - 213) < 1e-6), gone > 0);
+    run(g, 1, { blowEdge: true });
+    assert.equal(Math.sign(g.shots[0].vx), gone ? -1 : 1);
+  }
 });
 
 test('Plattformen halten Feuer auf, bei freiem Weg trifft es', () => {

@@ -4,7 +4,7 @@
 // - Jeder Angriff kündigt sich sichtbar an (aim), dabei wird der Gegner langsam.
 // - Es läuft immer nur ein Angriff, auch bei den Zwillingen. Danach ist Pause (rest).
 // - Wer lange an einer Stelle steht, wird dort gezielt angegriffen (camp). Danach ist der Gegner kurz benommen (daze), dann zählt Schaum doppelt.
-// - Herbeigerufene Monster haben eine Obergrenze (MAX_HELPERS, beim Blubberkönig helpers).
+// - Herbeigerufene Monster haben eine Obergrenze (MAX_HELPERS, bei manchen helpers).
 import { TILE, W, H } from './level.js';
 
 export const FOAM_NEED = 14, BOSS_HELD = 420, SPIT_EVERY = 420, MAX_HELPERS = 3, FOG_LIFE = 540, FOG_R = 80;
@@ -18,7 +18,7 @@ export const BOSSES = {
   king: { r: 15, grow: 3, stages: 3, speed: 0.85, attacks: ['fan', 'callMix', 'geyser'], camp: 'geyser', pause: 170, low: 172, helpers: 4, fireEvery: 900 },
   zisch: { r: 13, grow: 3, stages: 2, speed: 0.8, attacks: ['flames', 'callTwo'], camp: 'dive', pause: 240, low: 166 },
   zasch: { r: 13, grow: 3, stages: 2, speed: 0.8, attacks: ['callOne', 'pair'], camp: 'dive', pause: 240, low: 166 },
-  ghost: { r: 15, grow: 2, stages: 3, speed: 0.9, attacks: ['vanish', 'pair', 'callOne'], camp: 'haunt', pause: 130, low: 168 },
+  ghost: { r: 14, grow: 2, stages: 4, speed: 0.9, attacks: ['vanish', 'fan', 'callMix'], camp: 'haunt', pause: 80, low: 168, helpers: 4, fireEvery: 1200 },
   dragon: { r: 14, grow: 1, stages: 4, speed: 1, attacks: ['wind', 'bolt', 'fog', 'bolt'], camp: 'wind', pause: 125 },
 };
 const CAST = [['lump'], ['king'], ['zisch', 'zasch'], ['ghost'], ['dragon']];

@@ -158,7 +158,7 @@ function stepPlayer(g, input) {
     ringing(g);
     if (p.fire) { // eingesammeltes Feuer fliegt auf den nächsten Endgegner zu
       p.fire--;
-      const b = nearestBoss(g), a = b ? Math.atan2(b.y - p.y + 11, b.x - p.x) : p.dir > 0 ? 0 : Math.PI;
+      const a = fireAngle(g);
       g.shots.push({ id: g.nextId++, kind: 'fireball', x: p.x + Math.cos(a) * 8, y: p.y - 11, dir: Math.sign(Math.cos(a)) || 1, vx: Math.cos(a) * 3.6, vy: Math.sin(a) * 3.6, t: 0 });
       emit(g, 'fireball');
       return;
@@ -174,6 +174,19 @@ function stepPlayer(g, input) {
     emit(g, 'blow');
     if (g.tub) fillTub(g);
   }
+}
+const fireAngle = (g) => { const p = g.player, b = nearestBoss(g); return b ? Math.atan2(b.y - p.y + 11, b.x - p.x) : p.dir > 0 ? 0 : Math.PI; };
+const solid = (x, y) => tileAt(Math.floor(x / TILE), Math.floor(y / TILE)) !== ' ';
+/** Flugbahn der nächsten Feuerkugel auf einen Endgegner: Punkte bis zu ihm oder bis zur Deckung (free: false). */
+export function fireLine(g) {
+  const p = g.player, b = nearestBoss(g), a = fireAngle(g), points = [];
+  if (!b) return { points, free: true };
+  for (let d = 8, far = Math.hypot(b.x - p.x, b.y - p.y + 11) - bossRadius(b); d < far; d += 4) {
+    const x = p.x + Math.cos(a) * d, y = p.y - 11 + Math.sin(a) * d;
+    if (solid(x, y)) return { points, free: false, secret: b.gone > 0 };
+    points.push([x, y]);
+  }
+  return { points, free: true, secret: b.gone > 0 }; // das unsichtbare Gespenst verrät die Linie nicht
 }
 /** Jede Blase füllt den Waschzuber. Läuft er über, klettert ein Monster heraus, das keine Punkte bringt. */
 function fillTub(g) {
@@ -354,6 +367,7 @@ function sweepNear(g, x, y, rx, ry) { for (const e of awake(g)) if (Math.abs(e.x
 function stepShots(g) {
   for (const s of g.shots) {
     s.t++; s.x += s.vx ?? s.dir * (s.kind === 'bolt' ? 5 : 4); s.y += s.vy ?? 0;
+    if (s.kind === 'fireball' && solid(s.x, s.y)) { emit(g, 'fizzle', { x: s.x - s.vx, y: s.y - s.vy }); s.x = -99; continue; } // Plattformen und Mauern sind Deckung
     sweepNear(g, s.x, s.y, 13, 13);
     const b = touching(g, s.x, s.y, 6);
     if (b) { foam(g, b, s.kind === 'fireball' ? FIRE_HIT : 3); s.x = -99; }
@@ -440,7 +454,7 @@ function stepGifts(g) {
   const p = g.player;
   if (g.phase === 'play' && !g.bonus && --g.giftIn <= 0) { g.giftIn = GIFT_EVERY; offer(g); }
   if (g.bosses.some((b) => BOSSES[b.kind].attacks) && --g.fireIn <= 0) { // Feuer gegen Endgegner
-    g.fireIn = FIRE_EVERY;
+    g.fireIn = BOSSES[g.bosses[0].kind].fireEvery ?? FIRE_EVERY;
     if (!g.gifts.some((q) => q.kind === 'fire')) offer(g, 'fire');
   }
   for (const it of g.gifts) {

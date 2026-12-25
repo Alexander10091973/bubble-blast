@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, step, NO_INPUT, TUB_POINTS, POINTS, HEARTS, MAX_HEARTS, HURRY, FLOOD, WORD, lifeAt, RAIN, RAIN_POINTS, ITEM_POINTS } from '../src/game.js';
+import { newGame, fireLine, step, NO_INPUT, TUB_POINTS, POINTS, HEARTS, MAX_HEARTS, HURRY, FLOOD, WORD, lifeAt, RAIN, RAIN_POINTS, ITEM_POINTS } from '../src/game.js';
 import { bubble, FULL_LIFE } from '../src/bubbles.js';
 import { crumb, make } from '../src/enemies.js';
 import { POWERS, CHOICES, CHEST_FIRE } from '../src/powers.js';
@@ -414,14 +414,14 @@ test('Der Klumpen: einschäumen, hineinspringen, dreimal', () => {
 /** Bosskampf Schritt für Schritt; der Otter steht still und ist unverwundbar. */
 const watch = (room, n, look) => { const g = newGame(4, { room, god: true }); for (let i = 0; i < n; i++) { step(g, NO_INPUT); look(g, i); } return g; };
 
-test('Endgegner: nie zwei Angriffe zugleich, jeder kündigt sich an, höchstens drei Helfer', () => {
+test('Endgegner: nie zwei Angriffe zugleich, jeder kündigt sich an, höchstens drei Helfer (Rohrkönig vier)', () => {
   for (const room of [19, 29, 39, 49]) {
     const acts = new Set(), before = new Map();
     watch(room, 6000, (g) => {
       if (g.time < 4000) g.camp.t = 0; // erst die normalen Angriffe, dann der gegen Stehenbleiben
       const busy = g.bosses.filter((b) => b.aim || b.doing);
       assert.ok(busy.length <= 1, `Raum ${room + 1}: zwei Angriffe zugleich`);
-      assert.ok(g.enemies.length <= 3, `Raum ${room + 1}: ${g.enemies.length} Helfer`);
+      assert.ok(g.enemies.length <= (room === 19 ? 4 : 3), `Raum ${room + 1}: ${g.enemies.length} Helfer`);
       for (const b of g.bosses) {
         const last = before.get(b.kind) ?? {};
         if (b.act && b.act !== last.act) assert.ok(b.aim >= 39, `${b.act} ohne Vorwarnung`);
@@ -464,6 +464,18 @@ test('Drache: Atem schiebt ohne zu verletzen, der Blitz trifft nur auf der Linie
   for (const [off, hearts] of [[0, HEARTS - 1], [30, HEARTS]]) {
     const g = attack('bolt', { angle: Math.PI / 2 }, (b) => ({ x: b.x + off, y: 224 }));
     run(g, 12); assert.equal(g.player.hearts, hearts, `${off} neben der Linie`);
+  }
+});
+
+test('Plattformen halten Feuer auf, bei freiem Weg trifft es', () => {
+  for (const [x, y, free] of [[160, 60, false], [230, 200, true]]) { // mittlere Plattform dazwischen, daneben nichts
+    const g = newGame(2, { room: 19, god: true });
+    Object.assign(g.player, { x: 160, y: 224, fire: 1 });
+    Object.assign(g.bosses[0], { x, y, vx: 0, vy: 0, rest: 9999 });
+    assert.equal(fireLine(g).free, free);
+    const seen = [...run(g, 1, { blowEdge: true }), ...run(g, 60)];
+    assert.equal(seen.includes('fizzle'), !free);
+    assert.equal(g.bosses[0].foam >= 4, free);
   }
 });
 

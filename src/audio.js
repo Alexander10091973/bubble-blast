@@ -61,6 +61,7 @@ const SOUNDS = {
   flame: () => tone(700, 180, 0.35, { vol: 0.35, type: 'triangle' }),
   aim: () => tone(330, 440, 0.18, { vol: 0.35, type: 'square' }),
   fires: () => chord([392, 523, 659], 0.05, { vol: 0.5, type: 'sawtooth' }),
+  fizzle: () => tone(300, 90, 0.12, { vol: 0.3, type: 'triangle' }),
   fireball: () => tone(240, 720, 0.16, { vol: 0.5, type: 'sawtooth' }),
   vanish: () => tone(1200, 200, 0.6, { vol: 0.4 }),
   fog: () => tone(180, 90, 0.5, { vol: 0.5, type: 'triangle' }),

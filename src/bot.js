@@ -1,5 +1,6 @@
 // Einfacher Mitspieler: spielt im Titelbild vor und prüft in den Tests, ob der Raum schaffbar ist.
 import { TILE, COLS, W, roomOf, useRoom, tileAt } from './level.js';
+import { fireLine } from './game.js';
 
 /** Steht zwischen zwei Stellen auf dieser Höhe eine Mauer? */
 function walled(x0, x1, y) {
@@ -35,7 +36,7 @@ export function botInput(g) {
   const boss = g.bosses.find((b) => b.held) ?? near(g.bosses, 0);
   if (boss && !boss.held && Math.abs(boss.y - p.y) < 34 && Math.abs(boss.x - p.x) < 95) { // Klumpen einschäumen
     const d = Math.sign(boss.x - p.x) || 1;
-    if (p.dir !== d && !p.fire) go(d); else out.blow = true;
+    if (p.dir !== d && !p.fire) go(d); else out.blow = !p.fire || fireLine(g).free;
     if (Math.abs(boss.x - p.x) < 40) { out.left = out.right = false; go(-d); }
     return out;
   }
@@ -52,7 +53,7 @@ export function botInput(g) {
   const word = !urgent.length && near(g.bubbles.filter((b) => b.letter), 0);
   const goal = (boss?.held && { ...boss, in: true }) || gift || boss || (free.length || full.length ? null : word) || near(urgent.length || !free.length ? (full.length ? full : g.items) : free, 0);
   if (!goal) return out;
-  if (boss && !boss.held) out.blow = p.fire > 0 || g.tick % 24 < 12; // Blasen steigen auf und treffen auch von unten
+  if (boss && !boss.held) out.blow = p.fire ? fireLine(g).free : g.tick % 24 < 12; // Blasen steigen auf und treffen auch von unten
   const dx = goal.x - p.x, up = p.y - goal.y;
   if (goal.in && Math.abs(dx) < 14 && up < 72 && up > 0) { if (p.ground && g.tick % 6 === 0) out.jumpEdge = out.jump = true; go(Math.abs(dx) > 3 ? dx : 0); return out; }
   if (roomOf(g).nests && p.ground && Math.abs(up) <= 34 && (p.hitWall || tileAt(Math.floor((p.x + (Math.sign(dx) || 1) * 10) / TILE), Math.round(p.y / TILE)) === ' ')) { go(Math.abs(dx) > 3 ? dx : 0); if (g.tick % 6 === 0) out.jumpEdge = out.jump = true; return out; }

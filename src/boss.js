@@ -4,7 +4,7 @@
 // - Jeder Angriff kündigt sich sichtbar an (aim), dabei wird der Gegner langsam.
 // - Es läuft immer nur ein Angriff, auch bei den Zwillingen. Danach ist Pause (rest).
 // - Wer lange an einer Stelle steht, wird dort gezielt angegriffen (camp). Danach ist der Gegner kurz benommen (daze), dann zählt Schaum doppelt.
-// - Herbeigerufene Monster haben eine Obergrenze (MAX_HELPERS).
+// - Herbeigerufene Monster haben eine Obergrenze (MAX_HELPERS, beim Rohrkönig helpers).
 import { TILE, W, H } from './level.js';
 
 export const FOAM_NEED = 14, BOSS_HELD = 420, SPIT_EVERY = 420, MAX_HELPERS = 3, FOG_LIFE = 540, FOG_R = 80;
@@ -12,10 +12,10 @@ export const FOAM_NEED = 14, BOSS_HELD = 420, SPIT_EVERY = 420, MAX_HELPERS = 3,
 export const FIRE_EVERY = 600, FIRE_SHOTS = 3, FIRE_HIT = 4;
 
 /* r, grow: Radius bei Stufe 0 und Zuwachs je Stufe. attacks: Angriffe der Reihe nach, siehe ATTACKS. low: tiefer kommt er nicht,
-   am Boden ist man also vor Berührung sicher. */
+   am Boden ist man also vor Berührung sicher. helpers: Obergrenze herbeigerufener Monster, fireEvery: Abstand der Feuer, sonst MAX_HELPERS und FIRE_EVERY. */
 export const BOSSES = {
   lump: { r: 15, grow: 3, stages: 3, speed: 1, camp: 'dive' },
-  king: { r: 15, grow: 3, stages: 3, speed: 0.85, attacks: ['fan', 'callOne', 'geyser'], camp: 'geyser', pause: 200, low: 172 },
+  king: { r: 15, grow: 3, stages: 3, speed: 0.85, attacks: ['fan', 'callMix', 'geyser'], camp: 'geyser', pause: 170, low: 172, helpers: 4, fireEvery: 900 },
   zisch: { r: 13, grow: 3, stages: 2, speed: 0.8, attacks: ['flames', 'callTwo'], camp: 'dive', pause: 240, low: 166 },
   zasch: { r: 13, grow: 3, stages: 2, speed: 0.8, attacks: ['callOne', 'pair'], camp: 'dive', pause: 240, low: 166 },
   ghost: { r: 15, grow: 2, stages: 3, speed: 0.9, attacks: ['vanish', 'pair', 'callOne'], camp: 'haunt', pause: 130, low: 168 },
@@ -82,7 +82,7 @@ const at = (b, p, spread, v, api) => {
   const a = Math.atan2(p.y - 10 - b.y, p.x - b.x), r = bossRadius(b);
   for (const d of spread) api.ball(b.x + Math.cos(a + d) * r, b.y + Math.sin(a + d) * r, Math.cos(a + d) * v, Math.sin(a + d) * v);
 };
-const room = (g) => MAX_HELPERS - g.enemies.length;
+const room = (g) => (BOSSES[g.bosses[0].kind].helpers ?? MAX_HELPERS) - g.enemies.length;
 const far = (g, b) => Math.hypot(g.player.x - b.x, g.player.y - 10 - b.y) > 75; // nie aus nächster Nähe schießen
 const aimAt = (b, g) => { b.dir = Math.sign(g.player.x - b.x) || 1; b.angle = Math.atan2(g.player.y - 10 - b.y, g.player.x - b.x); };
 /** Der Atem wird mit der Entfernung breiter. */
@@ -103,6 +103,7 @@ const ATTACKS = {
   fan: { aim: 50, can: far, fire(b, g, api) { at(b, g.player, [-0.4, 0, 0.4], 1.3, api); } },
   pair: { aim: 50, can: far, fire(b, g, api) { at(b, g.player, [-0.22, 0.22], 1.3, api); } },
   callOne: { aim: 45, can: (g) => room(g) >= 1, fire(b, g, api) { api.call(b, ['blot']); } },
+  callMix: { aim: 45, can: (g) => room(g) >= 1, fire(b, g, api) { api.call(b, ['blot', 'crumb'].slice(0, room(g))); } },
   callTwo: { aim: 45, can: (g) => room(g) >= 2, fire(b, g, api) { api.call(b, ['crumb', 'crumb']); } },
   vanish: { aim: 45, can: (g, b) => !b.gone, fire(b, g, api) { b.gone = 200; b.rest = 70; api.emit('vanish', { x: b.x, y: b.y }); } },
   // der Atem bläst schräg auf den Otter und schiebt ihn weg, stärker als er laufen kann, tut aber nicht weh

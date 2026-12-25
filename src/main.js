@@ -1,5 +1,5 @@
 // Bildschirm, Menüs und Spieltakt.
-import { newGame, step, HURRY, lifeAt, W, H, HEARTS, NO_INPUT, VERSION } from './game.js';
+import { newGame, step, fireLine, HURRY, lifeAt, W, H, HEARTS, NO_INPUT, VERSION } from './game.js';
 import { ROOMS, WORLDS, PER_WORLD, roomOf } from './level.js';
 import { POWERS, CHOICES, CHEST_FIRE } from './powers.js';
 import { KINDS, make } from './enemies.js';
@@ -163,7 +163,7 @@ function draw() {
   for (const b of game.bosses) bossArt.drawBoss(ctx, b, t, !!game.powers.frost);
   for (const q of game.balls ?? []) art.drawBall(ctx, q, t);
   for (const d of game.drops) art.drawDrop(ctx, d);
-  art.otter(ctx, game.player, t); art.drawFires(ctx, game.player, t);
+  art.otter(ctx, game.player, t); if (game.player.fire) art.drawFires(ctx, game.player, t, fireLine(game));
   for (const b of game.bubbles) art.drawBubble(ctx, b, t);
   for (const q of game.shots) art.drawShot(ctx, q, t);
   bossArt.drawAttacks(ctx, game, t);
@@ -234,6 +234,7 @@ function react(ev) {
   if (ev.type === 'picked') sparks.text(W / 2, 128, `${KRAFT[ev.kind].name} aufgehoben`, false, 130);
   if (ev.type === 'unleash') { sparks.text(W / 2, 92, `${KRAFT[ev.kind].name}!`, true, 110); sparks.text(W / 2, 110, ev.kind === 'fire' ? 'Pusten schießt Feuer' : 'Gilt für den ganzen Raum', false, 110); sparks.burst(ev.x, ev.y, 34, 14, ['#ffd93b', '#8a4dff', '#ffffff']); if (real) buzz(100); }
   if (ev.type === 'strike') for (let i = 0; i < 4; i++) sparks.burst(ev.x, ev.y - i * 14, 5, 3, ['#ffe600', '#ffffff']);
+  if (ev.type === 'fizzle') sparks.burst(ev.x, ev.y, 8, 10, ['#ff9a2e', '#b9a7a0']);
   if (ev.type === 'foam') sparks.burst(ev.x, ev.y, 6, 20, ['#ffffff', '#b9f1ff']);
   if (ev.type === 'fires') { sparks.text(W / 2, 100, 'Feuer!', true); sparks.text(W / 2, 114, 'Pusten schießt auf den Endgegner', false); sparks.burst(ev.x, ev.y, 16, 8, ['#ff4a2e', '#ffd93b']); if (real) buzz(40); }
   if (ev.type === 'vanish') sparks.burst(ev.x, ev.y, 18, 18, ['#ffffff', '#cfc4ff']);

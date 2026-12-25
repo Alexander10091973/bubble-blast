@@ -258,6 +258,13 @@ test('Berührung kostet ein Herz, danach ist man kurz geschützt', () => {
   assert.equal(g.player.hearts, HEARTS - 1);
 });
 
+test('Farbaufgabe: Die große Anzeige kommt nur beim Betreten, nicht nach einem Treffer', () => {
+  const g = newGame(5, { room: 2 }); run(g, 200); g.player.safe = 0;
+  Object.assign(g.player, { x: g.enemies[0].x, y: g.enemies[0].y }); run(g, 2);
+  assert.equal(g.player.hearts, HEARTS - 1); assert.ok(g.time < 5);
+  assert.ok(g.tick - g.order.since > 180);
+});
+
 test('Das letzte Monster wird wütend, aber nicht in Raum 1 und 2, und ein Treffer beruhigt es', () => {
   const alone = (room) => { const g = newGame(5, { room }); g.enemies = [{ ...crumb(99, 60, 1), y: g.player.y }]; g.player.x = 250; g.player.safe = 1e4; return g; };
   for (const room of [0, 1]) { const g = alone(room); run(g, 5); assert.equal(g.enemies[0].angry, false); }

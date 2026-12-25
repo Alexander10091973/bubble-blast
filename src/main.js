@@ -167,7 +167,7 @@ function draw() {
   art.powerBar(ctx, game.powers, POWERS);
   if (game.order) art.orderMarks(ctx, game, t);
   if (mode !== 'title' && !game.bonus) art.wordBar(ctx, game.letters);
-  if (mode !== 'title' && game.order) art.orderBar(ctx, game.order, game.time, t);
+  if (mode !== 'title' && game.order) art.orderBar(ctx, game.order, t - game.order.since, t);
   sparks.draw(ctx);
   ctx.restore();
 }

@@ -1,6 +1,6 @@
 // App installieren und aktualisieren. Die Webseite bietet auf Android die APK aus downloads/ an,
 // die App fragt dieselbe Seite nach der neuesten Version. android/build.sh legt die APK dort ab.
-export const APP_VERSION = '2.10.0'; // gleich wie in package.json, ein Test prüft das
+export const APP_VERSION = '2.10.1'; // gleich wie in package.json, ein Test prüft das
 const SITE = 'https://alexander10091973.github.io/bubble-crush/';
 const APP_HOST = 'bubblecrush.invalid'; // Adresse der Spieldateien in der APK, siehe MainActivity
 

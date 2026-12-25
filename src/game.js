@@ -63,7 +63,7 @@ function enter(g) {
   for (const [kind, { letter }] of Object.entries(KINDS)) {
     for (const { x, y } of find(room, letter)) g.enemies.push({ ...make(kind, g.nextId++, x, x < W / 2 ? 1 : -1, ARRIVE), y });
   }
-  g.order = room.order ? { kinds: room.order, at: 0, left: room.order.map((k) => g.enemies.filter((e) => e.kind === k).length), failed: false } : null;
+  g.order = room.order ? { kinds: room.order, at: 0, left: room.order.map((k) => g.enemies.filter((e) => e.kind === k).length), failed: false, since: g.tick } : null; // since: beim Betreten, denn g.time beginnt nach einem Treffer neu
   g.tub = room.tub ? { fill: 0, out: 0 } : null;
   if (g.order) for (const e of g.enemies) e.keep = true; // auch wütend behalten sie hier ihre Farbe
   for (const { x, y } of find(room, 'o')) g.items.push(anItem(g, x, y, 0, 0, { life: 1e5, ground: true }));

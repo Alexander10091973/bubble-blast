@@ -1,7 +1,7 @@
 @font-face{font-family:"Lilita One";src:url(fonts/lilita-one.woff2) format("woff2");font-display:swap}
 @font-face{font-family:Nunito;font-weight:600;src:url(fonts/nunito-600.woff2) format("woff2");font-display:swap}
 @font-face{font-family:Nunito;font-weight:800;src:url(fonts/nunito-800.woff2) format("woff2");font-display:swap}
-:root{color-scheme:light;--deep:#b51f66;--cream:#fff6df;--coral:#ff5a5f;--ink:#2b1645;--k:1;
+:root{color-scheme:only light;--deep:#b51f66;--cream:#fff6df;--coral:#ff5a5f;--ink:#2b1645;--k:1;
   --l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -10,16 +10,8 @@ body{color:var(--cream);font:600 16px/1.45 Nunito,ui-rounded,system-ui,sans-seri
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block}
 h1,h2,#score{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;line-height:1;margin:0}
 
-/* Die Fläche nimmt jede Berührung an, die Knöpfe sind nur Bilder darin. */
+/* Die Fläche nimmt jede Berührung an. Die Knöpfe malt art.drawPads ins Spielfeld, denn manche Browser färben HTML im Dunkelmodus um. */
 #touch{position:fixed;inset:0;touch-action:none}
-.pad,#stick{position:absolute;pointer-events:none;border-radius:50%;display:grid;place-items:center}
-.pad{width:calc(76px*var(--k));height:calc(76px*var(--k));transform:translate(-50%,-50%);background:#fff6df33;border:3px solid #fff6dfaa;font-size:13px;align-content:center;color:var(--cream);text-shadow:0 1px 2px #0008}
-#padJump{width:calc(92px*var(--k));height:calc(92px*var(--k));background:#ff5a5fcc}
-.pad svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
-.pad.on{background:var(--coral);border-color:var(--cream)}
-#stick{width:calc(104px*var(--k));height:calc(104px*var(--k));transform:translate(-50%,-50%);border:3px solid #fff6df77;background:#fff6df1c}
-#stick i{width:46%;height:46%;border-radius:50%;background:#fff6dfcc;transform:translateX(var(--dx,0px))}
-
 #hud{position:fixed;pointer-events:none;display:flex;gap:8px;text-shadow:0 2px 0 #2b1645aa}
 #hud.side{flex-direction:column;left:calc(14px + var(--l));top:calc(12px + var(--t))}
 #hud.top{left:calc(14px + var(--l));right:calc(66px + var(--r));top:calc(8px + var(--t));height:40px;align-items:center;justify-content:space-between}

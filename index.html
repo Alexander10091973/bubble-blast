@@ -5,6 +5,7 @@
 <title>Bubble Crush</title>
 <meta name="claude:search" content="Bubble Crush, ein Blasen-Plattformspiel mit fünfzig bunten Räumen, fünf Bosskämpfen und Musik. Ein Otter fängt Schmutzmonster in Seifenblasen, lässt gefüllte Blasen verschmelzen und zerplatzen, klettert auf leeren Blasen und sammelt Werkzeuge mit Superkräften. Bubble platformer, arcade game mit Touch-Steuerung, Tastatur und Gamepad.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#b51f66">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -14,11 +15,7 @@
 </head>
 <body>
 <canvas id="stage" aria-label="Spielfeld"></canvas>
-<div id="touch" hidden>
-  <div id="stick"><i></i></div>
-  <div class="pad" id="padBlow"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="18" cy="22" r="11"/><circle cx="31" cy="11" r="5"/><path d="M11 21a7 7 0 0 1 5-6"/></svg><span>Pusten</span></div>
-  <div class="pad" id="padJump"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 32V9M10 18 20 8l10 10"/></svg><span>Springen</span></div>
-</div>
+<div id="touch" hidden></div>
 <div id="hud" hidden>
   <div id="hearts" role="img"></div>
   <div id="score">0</div>

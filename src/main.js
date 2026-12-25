@@ -3,7 +3,7 @@ import { newGame, step, fireLine, howClose, HURRY, lifeAt, W, H, HEARTS, NO_INPU
 import { ROOMS, WORLDS, PER_WORLD, roomOf } from './level.js';
 import { POWERS, CHOICES, CHEST_FIRE } from './powers.js';
 import { KINDS, make } from './enemies.js';
-import { createInput } from './input.js';
+import { createInput, placePads } from './input.js';
 import { botInput } from './bot.js';
 import * as art from './art.js';
 import * as bossArt from './bossart.js';
@@ -26,7 +26,7 @@ let view = { s: 1, x: 0, y: 0, dpr: 1 }, room = null, sparks = art.createSparks(
 const CROP = 9; // so viel der Seitenwände bleibt unsichtbar, dafür ist auf dem Handy alles größer
 
 const input = createInput({
-  layer: $('touch'), stick: $('stick'), padJump: $('padJump'), padBlow: $('padBlow'),
+  layer: $('touch'),
   onDevice(d) { if (d !== device) { device = d; layout(); } },
   onMenu(k) { if (mode === 'pick') nav(k === 'jump' ? 0 : k === 'left' ? -1 : 1); },
   onPause() { if (mode === 'play') openPause(); else if (mode === 'pause') resume(); },
@@ -100,23 +100,12 @@ function layout() {
   stage.width = Math.round(w * dpr); stage.height = Math.round(h * dpr);
   view = { s, x, y, dpr, w, h };
 
-  // Knöpfe: großer Sprungknopf außen, Pusten daneben (quer: darüber)
-  const flip = (v) => (store.swap ? w - v : v);
-  const under = y + H * s, mid = portrait ? Math.min(h - 70 * k, (under + h) / 2 + 6) : 0;
-  let jump, blow, st;
-  if (portrait) { jump = [w - 62 * k, mid]; blow = [w - 158 * k, mid + 14]; st = [78 * k, mid]; }
-  else {
-    const m = Math.max(58 * k, x / 2);
-    jump = [w - m, h - 74 * k]; blow = x > 175 * k ? [w - m - 6, h - 178 * k] : [w - m, h - 176 * k]; st = [m + 4, h - 92 * k];
-  }
-  const at = ([px, py], r) => ({ x: flip(px), y: py, r });
-  // Kraftknopf: hochkant über Pusten, quer über dem Stick, ohne Touch unter der Pausentaste
-  const power = !touch ? [w - 40, 96 + top] : portrait ? [w - 150 * k, mid - 74 * k] : [st[0], h - 186 * k];
-  pads = { jump: at(jump, 46 * k), blow: at(blow, 38 * k), stick: at(st, 52 * k), power: showPower() ? at(power, 29 * k) : null };
-  $('powerBtn').style.left = `${touch ? flip(power[0]) : power[0]}px`; $('powerBtn').style.top = `${power[1]}px`; $('powerBtn').style.pointerEvents = touch ? 'none' : '';
+  const at = placePads({ w, h, k, portrait, under: y + H * s, side: portrait ? 0 : x, swap: store.swap, top });
+  pads = { ...at, power: showPower() ? at.power : null };
+  const power = touch ? at.power : { x: w - 40, y: 96 + top }; // ohne Touch unter der Pausentaste
+  $('powerBtn').style.left = `${power.x}px`; $('powerBtn').style.top = `${power.y}px`; $('powerBtn').style.pointerEvents = touch ? 'none' : '';
   $('powerBtn').querySelector('span').textContent = touch ? 'Kraft' : 'E';
-  document.documentElement.style.setProperty('--k', k);
-  for (const [id, p] of [['padJump', pads.jump], ['padBlow', pads.blow]]) { $(id).style.left = `${p.x}px`; $(id).style.top = `${p.y}px`; }
+  document.documentElement.style.setProperty('--k', touch ? at.k : k);
   $('touch').hidden = !(touch && mode === 'play');
   input.setPads(pads, store.swap);
   $('keys').textContent = touch
@@ -135,6 +124,13 @@ function paint() {
   room.width = Math.ceil(W * px); room.height = Math.ceil(H * px);
   const g = room.getContext('2d', { alpha: false });
   g.scale(px, px); art.paintRoom(g, painted);
+}
+
+/** Touch-Knöpfe über alles malen. */
+function controls() {
+  if ($('touch').hidden || !input.shown()) return;
+  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+  art.drawPads(ctx, pads, input.shown());
 }
 
 function draw() {
@@ -459,7 +455,7 @@ function frame(now) {
   input.poll();
   if (mode === 'play' || mode === 'title') while (rest >= STEP && (mode === 'play' || mode === 'title')) { rest -= STEP; advance(); }
   else rest = 0;
-  draw(); hud(); powerButton();
+  draw(); controls(); hud(); powerButton();
 }
 
 /* ---- Als App installieren und offline spielen; nur auf der eigenen Webseite möglich ---- */

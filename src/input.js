@@ -12,17 +12,54 @@ export function padAt(x, y, jump, blow, now = 'none') {
   return on(jump) ? 'jump' : on(blow) ? 'blow' : now;
 }
 
-export function createInput({ layer, stick, padJump, padBlow, onDevice, onPause, onMenu }) {
+const STICK = 52, JUMP = 46, BLOW = 38, POWER = 29, GAP = 8, LABEL = 6; // LABEL: das Schild unter dem Kraftknopf
+/** Plätze der Knöpfe. Die Mittelpunkte wandern mit der Größe k, nichts überlappt sich, auch nicht mit der Pausentaste.
+ *  Hochkant liegen Pusten und Springen nebeneinander und der Stick links darüber, quer steht Pusten über Springen.
+ *  Nur wenn der Platz gar nicht reicht, werden alle kleiner.
+ *  under: Unterkante des Spielfelds (hochkant), side: Rand neben dem Spielfeld (quer), top: Höhe der Statusleiste. */
+export function placePads({ w, h, k: wish, portrait, under = 0, side = 0, swap = false, top = 0 }) {
+  const pause = { x: swap ? 33 : w - 33, y: 29 + top, r: 23 }; // sie bleibt beim Tauschen der Seiten rechts
+  const clear = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) >= a.r + b.r + GAP;
+  for (let k = wish; ; k *= 0.98) {
+    const r = { stick: STICK * k, jump: JUMP * k, blow: BLOW * k, power: POWER * k + LABEL };
+    let jump, blow, stick, power, fits;
+    if (portrait) {
+      jump = { x: w - r.jump - 10, r: r.jump }; blow = { x: jump.x - r.jump - r.blow - GAP - 1, r: r.blow };
+      stick = { x: r.stick + 10, r: r.stick };
+      const apart = r.stick + r.blow + GAP + 1, dx = blow.x - stick.x, rise = Math.max(24 * k, dx < apart ? Math.sqrt(apart * apart - dx * dx) : 0);
+      jump.y = Math.min(h - r.jump - 12, (under + h + rise) / 2 + 6);
+      blow.y = jump.y + 8 * k; stick.y = blow.y - rise;
+      power = { x: jump.x - 14 * k, y: jump.y - r.jump - r.power - GAP - 4 * k, r: r.power };
+      fits = dx > 0 && stick.y - r.stick >= under && power.y - r.power >= under - 8;
+    } else {
+      const m = Math.max(58 * k, side / 2);
+      jump = { x: w - m, y: h - 74 * k, r: r.jump }; blow = { x: side > 175 * k ? w - m - 6 : w - m, y: h - 177 * k, r: r.blow };
+      stick = { x: m + 4, y: h - 92 * k, r: r.stick }; power = { x: stick.x, y: h - 192 * k, r: r.power };
+      fits = power.y - r.power >= top;
+    }
+    const all = [pause, jump, blow, stick, power];
+    fits &&= all.every((a, i) => all.slice(i + 1).every((b) => clear(a, b)));
+    if (!fits && k > 0.4) continue;
+    const flip = (q) => ({ ...q, x: swap ? w - q.x : q.x });
+    return { k, jump: flip(jump), blow: flip(blow), stick: flip(stick), power: { ...flip(power), r: POWER * k } };
+  }
+}
+
+export function createInput({ layer, onDevice, onPause, onMenu }) {
   const keys = new Set(), touches = new Map(), edge = { jump: false, blow: false, power: false };
-  let pads = null, swap = false, active = false, held = {}, padPause = false;
+  let pads = null, swap = false, active = false, shown = null, held = {}, padPause = false;
 
   const show = () => {
     const s = [...touches.values()].find((t) => t.role === 'stick');
     const at = s ? { x: s.ox, y: s.oy } : pads?.stick;
-    if (at) { stick.style.left = `${at.x}px`; stick.style.top = `${at.y}px`; }
-    stick.style.setProperty('--dx', `${s ? Math.max(-REACH, Math.min(REACH, s.x - s.ox)) * 0.7 : 0}px`);
     const on = (r) => [...touches.values()].some((t) => t.role === r);
-    padJump.classList.toggle('on', on('jump')); padBlow.classList.toggle('on', on('blow'));
+    if (!at) return;
+    let { x, y } = at;
+    for (const q of [pads.blow, pads.power, pads.jump]) if (q) { // der Stick wandert zum Finger, aber nie über einen Knopf
+      const d = Math.hypot(x - q.x, y - q.y) || 1, need = q.r + pads.stick.r + 4;
+      if (d < need) { x = q.x + (x - q.x) / d * need; y = q.y + (y - q.y) / d * need; }
+    }
+    shown = { stick: { x, y, dx: s ? Math.max(-REACH, Math.min(REACH, s.x - s.ox)) * 0.7 : 0 }, jump: on('jump'), blow: on('blow') };
   };
   const clear = () => { keys.clear(); touches.clear(); edge.jump = edge.blow = edge.power = false; held = {}; show(); };
 
@@ -87,6 +124,8 @@ export function createInput({ layer, stick, padJump, padBlow, onDevice, onPause,
 
   return {
     clear,
+    /** Was gerade gedrückt ist, zum Malen: { stick: {x, y, dx}, jump, blow }. */
+    shown: () => shown,
     /** Der Kraftknopf wurde mit der Maus gedrückt. */
     power() { if (active) edge.power = true; },
     setActive(v) { active = v; clear(); },

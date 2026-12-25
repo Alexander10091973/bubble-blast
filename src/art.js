@@ -389,6 +389,22 @@ const ICON = {
   lantern(g) { g.fillStyle = C.ink; box(g, -4, 4.4, 8, 2, 1); box(g, -3, -5.6, 6, 1.8, 0.9); RAINBOW.slice(0, 4).forEach((c, i) => { g.fillStyle = c; g.fillRect(-4 + i * 2, -3.8, 2, 8.2); }); g.strokeStyle = C.ink; g.lineWidth = 1.2; g.beginPath(); g.arc(0, -5.6, 2.2, Math.PI, 0); g.stroke(); },
 };
 ICON.fire = (g) => { g.fillStyle = '#ff4a2e'; g.beginPath(); g.moveTo(0, -8); g.bezierCurveTo(8, -1, 7, 7, 0, 7); g.bezierCurveTo(-7, 7, -7, 0, -3.4, -3); g.bezierCurveTo(-2, -1, 0.6, -3, 0, -8); g.fill(); g.fillStyle = '#ffd93b'; g.beginPath(); g.moveTo(0.6, -2); g.bezierCurveTo(5, 2, 3, 6.4, 0, 6.4); g.bezierCurveTo(-3.6, 6.4, -3, 2, 0.6, -2); g.fill(); };
+/** Stick und Knöpfe; pads: Plätze aus placePads, on: was gerade gedrückt ist. */
+export function drawPads(g, pads, on) {
+  const disc = (x, y, r, fill, edge) => { g.fillStyle = fill; g.strokeStyle = edge; g.lineWidth = 3; g.beginPath(); g.arc(x, y, r - 1.5, 0, TAU); g.fill(); g.stroke(); };
+  const { stick } = on, R = pads.stick.r;
+  disc(stick.x, stick.y, R, '#fff6df1c', '#fff6df77');
+  g.fillStyle = '#fff6dfcc'; oval(g, stick.x + stick.dx, stick.y, R * 0.46, R * 0.46);
+  g.lineCap = g.lineJoin = 'round'; g.textAlign = 'center';
+  for (const [q, down, fill, text] of [[pads.blow, on.blow, '#fff6df33', 'Pusten'], [pads.jump, on.jump, '#ff5a5fcc', 'Springen']]) {
+    disc(q.x, q.y, q.r, down ? '#ff5a5f' : fill, down ? '#fff6df' : '#fff6dfaa');
+    g.save(); g.translate(q.x, q.y - 9); g.scale(0.85, 0.85); g.translate(-20, -20); g.strokeStyle = '#fff6df'; g.lineWidth = 3.5; g.beginPath();
+    if (q === pads.jump) { g.moveTo(20, 32); g.lineTo(20, 9); g.moveTo(10, 18); g.lineTo(20, 8); g.lineTo(30, 18); }
+    else { g.arc(18, 22, 11, 0, TAU); g.moveTo(36, 11); g.arc(31, 11, 5, 0, TAU); g.moveTo(11, 21); g.arc(18, 22, 7, Math.PI, Math.PI * 1.4); }
+    g.stroke(); g.restore();
+    g.font = '600 13px Nunito, sans-serif'; g.fillStyle = '#2b164580'; g.fillText(text, q.x, q.y + 22); g.fillStyle = '#fff6df'; g.fillText(text, q.x, q.y + 21);
+  }
+}
 export function badge(g, kind, x, y, r = 9.5) {
   g.save(); g.translate(x, y); g.scale(r / 9.5, r / 9.5);
   g.fillStyle = '#d9971e'; oval(g, 0, 0.8, 9.5, 9.5);

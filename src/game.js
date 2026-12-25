@@ -4,7 +4,7 @@ import { move, JUMP } from './physics.js';
 import { KINDS, make, stepEnemy, EW, EH } from './enemies.js';
 import { bubble, stepBubble, mingle, linked, radius, MAX_EMPTY, MAX_STREAM, FULL_LIFE } from './bubbles.js';
 import { POWERS, CHOICES, WHOLE_ROOM, CHEST_FIRE, GIFT_EVERY, GIFT_LIFE, nextPower } from './powers.js';
-import { FIRE_EVERY, FIRE_SHOTS, FIRE_HIT, BOSSES, newBosses, stepBoss, stepAttack, bossParts, bossRadius, calm, FOAM_NEED, FOG_LIFE, BOSS_HELD, SPIT_EVERY, MAX_HELPERS } from './boss.js';
+import { FIRE_EVERY, FIRE_SHOTS, FIRE_HIT, BOSSES, newBosses, stepBoss, stepAttack, bossParts, bossRadius, calm, FOAM_NEED, FOG_LIFE, BOSS_HELD, CAMP_ROOM, SPIT_EVERY, MAX_HELPERS, dashOff } from './boss.js';
 
 export const VERSION = 4; // Aufbau des Zustands; ältere Zwischenstände werden verworfen
 export const PW = 13, PH = 20, HEARTS = 3, MAX_HEARTS = 5;
@@ -55,7 +55,7 @@ const addScore = (g, n) => { g.score += n; };
 function enter(g) {
   const room = roomOf(g), p = g.player;
   useRoom(room);
-  Object.assign(g, { phase: 'play', timer: 0, time: 0, level: H + 10, hurt: false, giftIn: 300, fireIn: 200, specialIn: 200, rain: 0,
+  Object.assign(g, { phase: 'play', timer: 0, time: 0, level: H + 10, hurt: false, giftIn: 300, fireIn: 200, specialIn: 200, rain: 0, camp: { x: 0, y: 0, t: 0 }, // camp: wie lange der Otter im Bosskampf schon an einer Stelle ist
     enemies: [], bubbles: [], items: [], gifts: [], shots: [], drops: [], flames: [], balls: [], fogs: [], skip: false, bosses: room.boss ? newBosses(room.boss) : [] });
   Object.assign(p, find(room, 'T')[0], { vx: 0, vy: 0, dir: 1, ground: true, safe: 90, fire: 0 }); // die Herzen gelten für das ganze Spiel
   for (const k in g.powers) if (g.powers[k] > WHOLE_ROOM / 2) delete g.powers[k]; // galt nur für den vorigen Raum
@@ -517,7 +517,7 @@ const nearestBoss = (g) => g.bosses.filter((b) => !b.held).sort((a, b) => Math.h
 const touching = (g, x, y, r) => g.bosses.find((b) => !b.held && bossParts(b).some(([bx, by, br]) => Math.hypot(bx - x, by - y) < br + r));
 function foam(g, b, n) {
   if (b.held) return;
-  b.foam += n;
+  b.foam += b.daze ? n * 2 : n; // benommen: Schaum haftet doppelt
   if (b.foam < FOAM_NEED) { emit(g, 'foam', { x: b.x, y: b.y }); return; }
   b.foam = FOAM_NEED; b.held = BOSS_HELD;
   calm(b);
@@ -535,6 +535,9 @@ function bossTurn(g) {
     fog: (b) => { g.fogs.push({ id: g.nextId++, x: b.x, y: b.y, tx: clampX(p.x + b.dir * 20), ty: Math.max(60, p.y - 20), life: FOG_LIFE }); emit(g, 'fog', { x: b.x, y: b.y }); },
     hurt: (x) => { if (!p.safe) wound(g, x); },
   };
+  const c = (g.camp ??= { x: 0, y: 0, t: 0 });
+  if (Math.abs(p.x - c.x) > CAMP_ROOM || Math.abs(p.y - c.y) > 60) g.camp = { x: p.x, y: p.y, t: 0 };
+  else if (!frozen && !g.bosses.some((b) => b.held)) c.t++;
   for (const b of g.bosses.slice()) {
     stepBoss(b, frozen);
     for (const q of g.bubbles) {
@@ -552,6 +555,7 @@ function bossTurn(g) {
     if (g.phase === 'over') return;
     if (!b.held) {
       const hit = bossParts(b).find(([x, y, r]) => Math.hypot(x - p.x, y - (p.y - PH / 2)) < r + 3);
+      if (hit && (b.daze || (b.act === 'dive' && b.doing))) dashOff(b, p); // getroffen: Er ist nicht benommen, sondern haut gleich wieder ab
       if (hit && !p.safe) wound(g, hit[0]);
     } else if (!p.ground && Math.hypot(b.x - p.x, b.y - (p.y - PH / 2)) <= bossRadius(b) + 9) popBoss(g, b);
   }

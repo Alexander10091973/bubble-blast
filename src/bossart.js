@@ -1,7 +1,7 @@
 // Bilder der Endgegner und ihrer Angriffe.
 import { TAU, C, oval, box, line, face, film } from './art.js';
-import { W, H } from './level.js';
-import { BOSSES, FOAM_NEED, FOG_LIFE, FOG_R, LOCK, windWidth, bossParts, bossRadius, facing } from './boss.js';
+import { TILE, W, H } from './level.js';
+import { BOSSES, FOAM_NEED, FOG_LIFE, FOG_R, LOCK, GEYSER, windWidth, bossParts, bossRadius, facing } from './boss.js';
 
 const lump = (g, r, q, color, off = 0) => { g.fillStyle = color; for (let i = 0; i < 8; i++) { const v = i / 8 * TAU + 0.3; oval(g, Math.cos(v) * r * 0.62, Math.sin(v) * r * 0.62 + off, q, q); } oval(g, 0, off, r * 0.8, r * 0.8); };
 const shape = (g, color, pts, r) => { g.fillStyle = color; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x * r, y * r) : g.moveTo(x * r, y * r))); g.closePath(); g.fill(); };
@@ -95,11 +95,17 @@ export function drawBoss(g, b, t, frost) {
   const r = bossRadius(b), k = b.foam / FOAM_NEED, wob = frost ? 0 : Math.sin(t / 8) * 0.05;
   // unsichtbar: nur kurz vor einem Angriff verrät es ein Schimmer, auch der Schaum verschwindet mit
   const seen = b.gone ? (b.aim ? 0.4 : b.gone < 30 ? 1 - b.gone / 30 : 0) : b.act === 'vanish' ? (Math.floor(b.aim / 5) % 2 ? 0.35 : 0.9) : 1;
-  g.save(); g.globalAlpha = seen;
+  g.save(); g.globalAlpha = seen; if (b.aim && (b.act === 'dive' || b.act === 'geyser')) g.translate(Math.sin(t * 1.3) * 2, 0);
   if (b.kind === 'dragon') dragon(g, b, t, frost);
   else { g.translate(b.x, b.y); g.scale(1 + wob, 1 - wob); BODY[b.kind](g, b, r, t, frost); }
   g.restore();
   g.save(); g.globalAlpha = seen; g.translate(b.x, b.y); suds(g, r, k, t); g.restore();
+  if (b.daze) for (let i = 0; i < 4; i++) { // benommen: Sterne kreisen
+    const v = i / 4 * TAU + t / 12, x = b.x + Math.cos(v) * r * 1.05, y = b.y - r * 1.05 + Math.sin(v) * r * 0.3;
+    g.fillStyle = '#ffe600'; g.strokeStyle = C.ink; g.lineWidth = 1; g.beginPath();
+    for (let k = 0; k < 10; k++) { const a = k / 10 * TAU - TAU / 4, q = k % 2 ? 2.4 : 5.4; g[k ? 'lineTo' : 'moveTo'](x + Math.cos(a) * q, y + Math.sin(a) * q); }
+    g.closePath(); g.fill(); g.stroke();
+  }
   if (b.held) film(g, b.x, b.y, r + 9, t, b.held < 120, 5);
   else if (seen > 0.8) { const y = b.y - r * (BOSSES[b.kind].attacks ? 1.75 : 1) - 12; g.fillStyle = C.ink; box(g, b.x - 18, y, 36, 5, 2.5); g.fillStyle = '#fff'; box(g, b.x - 17, y + 1, Math.max(3, 34 * k), 3, 1.5); }
 }
@@ -114,6 +120,27 @@ export function drawAttacks(g, game, t) {
     g.restore();
   }
   for (const b of game.bosses) {
+    if (b.aim && (b.act === 'dive' || b.act === 'haunt')) { // Zielscheibe am Boden der Gefahr
+      const set = b.aim <= 34, r = bossRadius(b) + 3, k = set ? 1 : 1 + (b.aim - 34) / 60;
+      g.save(); g.translate(b.tx, b.ty); g.globalAlpha = set ? 1 : 0.75;
+      g.fillStyle = set && Math.floor(t / 4) % 2 ? '#ff3b1f66' : '#ff3b1f2e'; oval(g, 0, 0, r, r);
+      g.strokeStyle = set ? '#ff3b1f' : '#ffffff'; g.lineWidth = 2.6; g.beginPath(); g.arc(0, 0, r * k, 0, TAU); g.stroke();
+      for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + t / 40; line(g, set ? '#ff3b1f' : '#ffffff', 2.6, [[Math.cos(a) * r * k, Math.sin(a) * r * k], [Math.cos(a) * (r * k + 7), Math.sin(a) * (r * k + 7)]]); }
+      if (b.act === 'haunt') { g.globalAlpha = 0.2 + (80 - b.aim) / 200; BODY.ghost(g, b, bossRadius(b), t); }
+      g.restore();
+    }
+    if (b.act === 'geyser') { // erst blubbert es am Boden, dann schießt das Wasser hoch
+      const x = b.tx, base = H - TILE, set = b.aim <= 42;
+      if (b.aim) {
+        g.fillStyle = set ? '#1f86ff55' : '#1f86ff22'; g.fillRect(x - GEYSER, 0, GEYSER * 2, base);
+        for (let i = 0; i < 9; i++) { const q = (t * (set ? 2.2 : 1.1) + i * 13) % 34; g.fillStyle = '#8fd0ff'; g.strokeStyle = '#0b57b0'; g.lineWidth = 1; g.beginPath(); g.arc(x + ((i * 7) % 27) - 13, base - q, 2 + (i % 3), 0, TAU); g.fill(); g.stroke(); }
+      } else {
+        const top = Math.max(0, base - (32 - b.doing) * 34);
+        g.fillStyle = '#0b57b0'; g.fillRect(x - GEYSER - 1.5, top, GEYSER * 2 + 3, base - top); g.fillStyle = '#1f86ff'; g.fillRect(x - GEYSER + 1, top, GEYSER * 2 - 2, base - top);
+        for (let i = 0; i < 5; i++) { const y = base - ((t * 9 + i * 50) % 240); if (y > top) line(g, '#c8ecff', 2.6, [[x - 11 + i * 5.4, y], [x - 11 + i * 5.4, y + 22]]); }
+        for (let i = 0; i < 7; i++) { g.fillStyle = '#ffffff'; oval(g, x + Math.sin(t / 3 + i * 2) * 20, (i % 2 ? base : top + 6) - (i * 3) % 8, 6, 5); }
+      }
+    }
     if (b.act === 'flames') for (const x of b.marks) { // Fallspuren
       g.save(); g.globalAlpha = 0.45 + Math.sin(t / 3) * 0.25; g.setLineDash([7, 7]); g.lineDashOffset = -t; line(g, '#ff3b1f', 3, [[x, 0], [x, H - 16]]); g.restore();
       g.fillStyle = '#ff3b1f'; oval(g, x, 12, 7, 7); g.fillStyle = '#ffe14d'; oval(g, x, 13, 4, 4);

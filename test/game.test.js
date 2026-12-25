@@ -418,6 +418,7 @@ test('Endgegner: nie zwei Angriffe zugleich, jeder kündigt sich an, höchstens 
   for (const room of [19, 29, 39, 49]) {
     const acts = new Set(), before = new Map();
     watch(room, 6000, (g) => {
+      if (g.time < 4000) g.camp.t = 0; // erst die normalen Angriffe, dann der gegen Stehenbleiben
       const busy = g.bosses.filter((b) => b.aim || b.doing);
       assert.ok(busy.length <= 1, `Raum ${room + 1}: zwei Angriffe zugleich`);
       assert.ok(g.enemies.length <= 3, `Raum ${room + 1}: ${g.enemies.length} Helfer`);
@@ -429,13 +430,25 @@ test('Endgegner: nie zwei Angriffe zugleich, jeder kündigt sich an, höchstens 
       }
       if (g.time % 900 === 0) g.enemies = [];
     });
-    assert.ok(acts.size >= { 19: 2, 29: 4, 39: 3, 49: 3 }[room], [...acts].join(' '));
+    assert.ok(acts.size >= { 19: 3, 29: 5, 39: 4, 49: 3 }[room], [...acts].join(' '));
+  }
+});
+
+test('Wer im Bosskampf stehen bleibt, wird angegriffen; ausweichen macht den Gegner benommen, einstecken nicht', () => {
+  for (const [room, act] of [[9, 'dive'], [39, 'haunt']]) for (const dodge of [true, false]) {
+    const g = newGame(4, { room }), b = g.bosses[0], p = g.player; let dazed = false, hit = 0;
+    Object.assign(b, { x: 250, y: 60, rest: -99 }); Object.assign(p, { x: 100, y: 224, safe: 0 }); p.hearts = 9;
+    g.camp = { x: 100, y: 224, t: 270 };
+    run(g, 1); assert.equal(b.act, act);
+    for (let i = 0; i < 130 && !dazed && !hit; i++) { g.enemies = []; run(g, 1, { right: dodge && b.aim < 34 && p.x < 170 }); hit = 9 - p.hearts; dazed = b.daze > 0 && !b.aim && !hit; if (dazed && dodge) break; }
+    assert.equal(hit, dodge ? 0 : 1, `${act} ${dodge}`); assert.equal(b.daze > 0, dodge);
   }
 });
 
 test('Das Waschgespenst fliegt unsichtbar geradeaus', () => {
   let last = null, straight = 0;
-  watch(39, 3000, ({ bosses: [b] }) => {
+  watch(39, 3000, ({ bosses: [b], camp }) => {
+    camp.t = 0;
     if (last && b.gone && last.gone && !b.aim && !last.aim && Math.sign(b.vy) === last.vy && b.y < 167 && b.y > 30) { assert.ok(Math.abs(Math.abs(b.y - last.y) - 0.55 * 0.9) < 1e-6); straight++; }
     last = { gone: b.gone, aim: b.aim, y: b.y, vy: Math.sign(b.vy) };
   });

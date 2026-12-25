@@ -48,6 +48,7 @@ const SOUNDS = {
   chest: () => chord([523, 784, 1047], 0.1, { vol: 0.6, type: 'triangle' }),
   chestOpen: () => chord([523, 659, 784, 1047, 1319, 1568, 2093], 0.07, { vol: 0.7, type: 'triangle' }),
   freed: () => tone(500, 120, 0.3, { vol: 0.5, type: 'sawtooth' }),
+  dive: () => tone(900, 140, 0.45, { vol: 0.5, type: 'sawtooth' }),
   picked: () => chord([784, 1047], 0.08, { vol: 0.5, type: 'triangle' }),
   unleash: () => { tone(200, 1400, 0.35, { vol: 0.6, type: 'sawtooth' }); chord([523, 784, 1047, 1568], 0.06, { vol: 0.6, type: 'triangle' }); },
   overflow: () => { tone(180, 700, 0.4, { vol: 0.6, type: 'triangle' }); tone(700, 300, 0.25, { vol: 0.4, at: 0.3 }); },

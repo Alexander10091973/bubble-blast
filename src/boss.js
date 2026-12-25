@@ -3,6 +3,7 @@
 // So bleiben die Kämpfe fair:
 // - Jeder Angriff kündigt sich sichtbar an (aim), dabei wird der Gegner langsam.
 // - Es läuft immer nur ein Angriff, auch bei den Zwillingen. Danach ist Pause (rest).
+// - Wer lange an einer Stelle steht, wird dort gezielt angegriffen (camp). Danach ist der Gegner kurz benommen (daze), dann zählt Schaum doppelt.
 // - Herbeigerufene Monster haben eine Obergrenze (MAX_HELPERS).
 import { TILE, W, H } from './level.js';
 
@@ -13,19 +14,19 @@ export const FIRE_EVERY = 600, FIRE_SHOTS = 3, FIRE_HIT = 4;
 /* r, grow: Radius bei Stufe 0 und Zuwachs je Stufe. attacks: Angriffe der Reihe nach, siehe ATTACKS. low: tiefer kommt er nicht,
    am Boden ist man also vor Berührung sicher. */
 export const BOSSES = {
-  lump: { r: 15, grow: 3, stages: 3, speed: 1 },
-  king: { r: 15, grow: 3, stages: 3, speed: 0.85, attacks: ['fan', 'callOne'], pause: 200, low: 172 },
-  zisch: { r: 13, grow: 3, stages: 2, speed: 0.8, attacks: ['flames', 'callTwo'], pause: 240, low: 166 },
-  zasch: { r: 13, grow: 3, stages: 2, speed: 0.8, attacks: ['callOne', 'pair'], pause: 240, low: 166 },
-  ghost: { r: 15, grow: 2, stages: 3, speed: 0.9, attacks: ['vanish', 'pair', 'callOne'], pause: 130, low: 168 },
-  dragon: { r: 14, grow: 1, stages: 4, speed: 1, attacks: ['wind', 'bolt', 'fog', 'bolt'], pause: 125 },
+  lump: { r: 15, grow: 3, stages: 3, speed: 1, camp: 'dive' },
+  king: { r: 15, grow: 3, stages: 3, speed: 0.85, attacks: ['fan', 'callOne', 'geyser'], camp: 'geyser', pause: 200, low: 172 },
+  zisch: { r: 13, grow: 3, stages: 2, speed: 0.8, attacks: ['flames', 'callTwo'], camp: 'dive', pause: 240, low: 166 },
+  zasch: { r: 13, grow: 3, stages: 2, speed: 0.8, attacks: ['callOne', 'pair'], camp: 'dive', pause: 240, low: 166 },
+  ghost: { r: 15, grow: 2, stages: 3, speed: 0.9, attacks: ['vanish', 'pair', 'callOne'], camp: 'haunt', pause: 130, low: 168 },
+  dragon: { r: 14, grow: 1, stages: 4, speed: 1, attacks: ['wind', 'bolt', 'fog', 'bolt'], camp: 'wind', pause: 125 },
 };
 const CAST = [['lump'], ['king'], ['zisch', 'zasch'], ['ghost'], ['dragon']];
 export const bossRadius = (b) => BOSSES[b.kind].r + b.stage * BOSSES[b.kind].grow;
 
 /** Die Gegner eines Bossraums; level ist die Welt. */
 export const newBosses = (level) => CAST[level - 1].map((kind, i) => {
-  const b = { kind, x: W * (i ? 0.3 : 0.7), y: 60, vx: i ? 0.7 : -0.7, vy: 0.55, stage: BOSSES[kind].stages, foam: 0, held: 0, cool: 0, spit: 240, t: 0, act: '', aim: 0, doing: 0, rest: 200, turn: 0, gone: 0 };
+  const b = { kind, x: W * (i ? 0.3 : 0.7), y: 60, vx: i ? 0.7 : -0.7, vy: 0.55, stage: BOSSES[kind].stages, foam: 0, held: 0, cool: 0, spit: 240, t: 0, act: '', aim: 0, doing: 0, rest: 200, turn: 0, gone: 0, daze: 0 };
   return kind === 'dragon' ? { ...b, ph: 0, ox: 0, oy: 0, ...onPath(0) } : b;
 });
 
@@ -54,8 +55,11 @@ export function stepBoss(b, frozen) {
     return;
   }
   if (frozen) return;
+  if (b.daze > 0) { b.daze--; return; }
+  if (b.doing && b.act === 'dive') return; // der Sturzflug bewegt ihn selbst
   const { stages, speed } = BOSSES[b.kind], still = b.act === 'bolt' ? 0 : 0.35;
-  const v = speed * (1 + (stages - b.stage) * (b.kind === 'dragon' ? 0.2 : 0.35)) * (b.aim || b.doing ? still : 1);
+  const v = speed * (1 + (stages - b.stage) * (b.kind === 'dragon' ? 0.2 : 0.35)) * (b.aim || b.doing ? still : 1) * (b.flee > 0 ? 3 : 1);
+  if (b.flee > 0) b.flee--;
   if (b.kind === 'dragon') { b.ph += 0.0105 * v; b.ox *= 0.985; b.oy *= 0.985; place(b); return; }
   const r = bossRadius(b);
   b.x += b.vx * v; b.y += b.vy * v;
@@ -66,7 +70,7 @@ export function stepBoss(b, frozen) {
   if (b.x > W - TILE - r) { b.x = W - TILE - r; b.vx = -Math.abs(b.vx); }
   if (b.y < r + 2) { b.y = r + 2; b.vy = Math.abs(b.vy); }
   const low = BOSSES[b.kind].low ?? H - TILE - r;
-  if (b.y > low) { b.y = low; b.vy = -Math.abs(b.vy); }
+  if (b.y > low) { b.y = Math.max(low, b.y - 1.6); b.vy = -Math.abs(b.vy); } // nach einem Sturzflug steigt er wieder auf
   b.spit--;
 }
 const place = (b) => { const q = onPath(b.ph); b.x = q.x + b.ox; b.y = q.y + b.oy; };
@@ -87,7 +91,13 @@ function inWind(b, x, y) {
   const c = Math.cos(b.angle), s = Math.sin(b.angle), dx = x - b.x, dy = y - b.y, along = dx * c + dy * s;
   return along > 0 && Math.abs(dy * c - dx * s) < windWidth(along);
 }
+/** Ziel, das erst mitwandert und dann feststeht: Der Otter hat Zeit, zur Seite zu gehen. */
+const lockOn = (b, g) => { if (b.aim > (b.act === 'geyser' ? 42 : 34)) { const r = b.act === 'geyser' ? 4 : bossRadius(b); b.tx = Math.max(TILE + r, Math.min(W - TILE - r, g.player.x)); b.ty = Math.min(H - TILE - r * 0.8, g.player.y - 10); } };
 const ATTACKS = {
+  // gegen Stehenbleiben: Sturzflug, Wasserstrahl aus dem Boden, Auftauchen an Ort und Stelle
+  dive: { aim: 70, begin: lockOn, aiming: lockOn, time: 36, during(b) { b.x += (b.tx - b.x) * 0.14; b.y += (b.ty - b.y) * 0.14; if (!b.doing) b.daze = DAZE; }, fire(b, g, api) { api.emit('dive'); } },
+  haunt: { aim: 80, begin: lockOn, aiming: lockOn, fire(b, g, api) { b.x = b.tx; b.y = b.ty; b.gone = 0; b.daze = DAZE; api.emit('vanish', { x: b.x, y: b.y }); } },
+  geyser: { aim: 80, begin: lockOn, aiming: lockOn, time: 32, fire(b, g, api) { api.emit('water'); }, during(b, g, api) { if (Math.abs(g.player.x - b.tx) < GEYSER) api.hurt(b.tx); } },
   // drei Flammen fallen neben und auf den Otter, die Spuren sieht man vorher
   flames: { aim: 65, begin(b, g) { const x = Math.max(76, Math.min(W - 76, g.player.x)); b.marks = [x - 50, x, x + 50]; }, fire(b, g, api) { b.marks.forEach(api.flame); } },
   fan: { aim: 50, can: far, fire(b, g, api) { at(b, g.player, [-0.4, 0, 0.4], 1.3, api); } },
@@ -110,12 +120,14 @@ const ATTACKS = {
     if (dx * c + dy * s > 0 && Math.abs(dy * c - dx * s) < 9) api.hurt(b.x);
   } },
 };
-export const LOCK = 52;
+export const LOCK = 52, GEYSER = 14, DAZE = 90;
+/** So lange darf man im Bosskampf an einer Stelle bleiben, bevor ein gezielter Angriff kommt (60 Schritte sind eine Sekunde). */
+export const CAMP = 270, CAMP_ROOM = 38;
 
 /** Einen Schritt lang drohen, angreifen oder verschnaufen. busy: ein anderer Gegner greift gerade an. */
 export function stepAttack(b, g, api, busy) {
-  const { attacks, pause, stages } = BOSSES[b.kind];
-  if (!attacks) return;
+  const { attacks = [], camp, pause = 0, stages } = BOSSES[b.kind];
+  if (b.daze) return;
   const now = ATTACKS[b.act];
   if (b.doing > 0) { b.doing--; now.during?.(b, g, api); if (!b.doing) b.act = ''; return; }
   if (b.aim > 0) {
@@ -128,7 +140,15 @@ export function stepAttack(b, g, api, busy) {
     if (!b.doing) b.act = '';
     return;
   }
-  if (--b.rest > 0 || busy) return;
+  b.rest--;
+  if (busy) return;
+  if (g.camp.t >= CAMP && b.rest < pause - 60) { // jetzt gilt es dem, der stehen bleibt
+    g.camp.t = 0;
+    b.act = camp; b.aim = ATTACKS[camp].aim; ATTACKS[camp].begin(b, g);
+    api.emit('aim', { x: b.x, y: b.y });
+    return;
+  }
+  if (b.rest > 0) return;
   for (let i = 0; i < attacks.length; i++) {
     const name = attacks[b.turn++ % attacks.length], a = ATTACKS[name];
     if (a.can && !a.can(g, b)) continue;
@@ -137,5 +157,7 @@ export function stepAttack(b, g, api, busy) {
     return;
   }
 }
+/** Der gezielte Angriff hat gesessen: Er schüttelt etwas Schaum ab und saust davon, einstecken lohnt sich also nicht. */
+export const dashOff = (b, p) => { b.daze = b.doing = 0; b.act = ''; b.flee = 45; b.foam = Math.max(0, b.foam - 4); b.vx = Math.abs(b.vx) * (p.x < W / 2 ? 1 : -1); b.vy = -Math.abs(b.vy); };
 /** Eingeschäumt: der laufende Angriff fällt aus. */
-export const calm = (b) => { b.act = ''; b.aim = b.doing = b.gone = 0; b.rest = 150; };
+export const calm = (b) => { b.act = ''; b.aim = b.doing = b.gone = b.daze = 0; b.rest = 150; };

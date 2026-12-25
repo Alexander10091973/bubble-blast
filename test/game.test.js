@@ -258,6 +258,16 @@ test('Berührung kostet ein Herz, danach ist man kurz geschützt', () => {
   assert.equal(g.player.hearts, HEARTS - 1);
 });
 
+test('Das letzte Monster wird wütend, aber nicht in Raum 1 und 2, und ein Treffer beruhigt es', () => {
+  const alone = (room) => { const g = newGame(5, { room }); g.enemies = [{ ...crumb(99, 60, 1), y: g.player.y }]; g.player.x = 250; g.player.safe = 1e4; return g; };
+  for (const room of [0, 1]) { const g = alone(room); run(g, 5); assert.equal(g.enemies[0].angry, false); }
+  const g = alone(4); assert.ok(run(g, 1).includes('lastOne')); assert.equal(g.enemies[0].angry, true);
+  g.player.safe = 0; Object.assign(g.player, { x: g.enemies[0].x, y: g.enemies[0].y }); run(g, 3);
+  assert.equal(g.player.hearts, HEARTS - 1); run(g, 20); assert.equal(g.enemies[0].angry, false);
+  const two = alone(4); two.enemies.push(crumb(98, 100, 1)); run(two, 5); assert.ok(two.enemies.every((e) => !e.angry));
+  two.bubbles = [full(5, 200, 60)]; two.enemies.pop(); run(two, 5); assert.equal(two.enemies[0].angry, false, 'das andere steckt nur in einer Blase');
+});
+
 test('Wer trödelt, macht alle wütend; später steigt Schmutzwasser, ein Treffer beruhigt', () => {
   const g = empty();
   g.time = HURRY - 2; g.player.safe = 0;

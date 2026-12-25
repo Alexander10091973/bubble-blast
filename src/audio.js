@@ -74,6 +74,7 @@ const SOUNDS = {
   gift: () => chord([784, 988, 1175], 0.07, { vol: 0.3 }),
   power: () => chord([523, 784, 1047, 1568], 0.06, { vol: 0.6, type: 'triangle' }),
   powerEnd: () => tone(600, 300, 0.2, { vol: 0.3 }),
+  lastOne: () => chord([520, 390, 660], 0.12, { vol: 0.5, type: 'sawtooth' }),
   escape: () => tone(500, 120, 0.3, { vol: 0.5, type: 'sawtooth' }),
   hurt: () => tone(320, 90, 0.35, { vol: 0.7, type: 'square' }),
   clear: () => chord([523, 659, 784, 1047], 0.1, { vol: 0.6, type: 'triangle' }),

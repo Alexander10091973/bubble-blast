@@ -55,7 +55,7 @@ const addScore = (g, n) => { g.score += n; };
 function enter(g) {
   const room = roomOf(g), p = g.player;
   useRoom(room);
-  Object.assign(g, { phase: 'play', timer: 0, time: 0, level: H + 10, hurt: false, giftIn: 300, fireIn: 200, specialIn: 200, rain: 0, camp: { x: 0, y: 0, t: 0 }, // camp: wie lange der Otter im Bosskampf schon an einer Stelle ist
+  Object.assign(g, { phase: 'play', timer: 0, time: 0, last: 0, level: H + 10, hurt: false, giftIn: 300, fireIn: 200, specialIn: 200, rain: 0, camp: { x: 0, y: 0, t: 0 }, // camp: wie lange der Otter im Bosskampf schon an einer Stelle ist
     enemies: [], bubbles: [], items: [], gifts: [], shots: [], drops: [], flames: [], balls: [], fogs: [], skip: false, bosses: room.boss ? newBosses(room.boss) : [] });
   Object.assign(p, find(room, 'T')[0], { vx: 0, vy: 0, dir: 1, ground: true, safe: 90, fire: 0 }); // die Herzen gelten für das ganze Spiel
   for (const k in g.powers) if (g.powers[k] > WHOLE_ROOM / 2) delete g.powers[k]; // galt nur für den vorigen Raum
@@ -97,7 +97,7 @@ export function step(g, input = NO_INPUT) {
   if (g.bosses.length) bossTurn(g);
   if (g.phase !== 'over') touchEnemies(g);
   if (g.phase !== 'over') stepWater(g);
-  if (g.phase !== 'over') { lifeForPoints(g); stepOrder(g); progress(g); }
+  if (g.phase !== 'over') { lifeForPoints(g); stepOrder(g); lastOne(g); progress(g); }
   return g;
 }
 
@@ -124,6 +124,14 @@ export function howClose(g) {
   if (!g.bosses.length) return g.phase === 'over' && dirty(g).length <= 2 ? 1 : 0;
   const left = g.bosses.reduce((s, b) => s + b.stage - (b.held ? 1 : b.foam / FOAM_NEED), 0), all = newBosses(roomOf(g).boss).reduce((s, b) => s + b.stage, 0);
   return left <= 1 ? 2 : left <= all / 2 ? 1 : 0;
+}
+/** Das letzte Monster eines Raums wird wütend, einmal: Ein Treffer beruhigt auch dieses. In Bossräumen und ganz am Anfang nicht. */
+const CALM_ROOMS = 2;
+function lastOne(g) {
+  const room = roomOf(g), left = dirty(g), [e] = left;
+  if (g.phase !== 'play' || room.boss || room.bonus || g.room < CALM_ROOMS || left.length !== 1 || !g.enemies.includes(e) || e.wait || g.last === e.id) return;
+  g.last = e.id;
+  if (!e.angry) { e.angry = true; emit(g, 'lastOne', { x: e.x, y: e.y }); }
 }
 /** Farbaufgabe: erst alle der einen Art wegräumen, dann alle der nächsten. Freiwillig, der Lohn ist eine Schatztruhe. */
 function stepOrder(g) {

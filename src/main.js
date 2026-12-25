@@ -213,6 +213,7 @@ function react(ev) {
       if (!ev.bonus && roomOf(game).tub) { sparks.text(W / 2, 150, 'Puste nicht zu viel,', false, 240); sparks.text(W / 2, 163, 'sonst läuft der Zuber über', false, 240); }
     }
   }
+  if (ev.type === 'lastOne') { sparks.text(ev.x, ev.y - 22, 'Grrr!', true, 70); sparks.burst(ev.x, ev.y - 8, 12, 9, ['#ff2f45', '#ffffff']); if (real) buzz(40); }
   if (ev.type === 'hurry') { sparks.text(W / 2, 92, 'Beeil dich!', true, 130); sparks.text(W / 2, 110, 'Alle sind jetzt wütend und schneller', false, 130); if (real) buzz(120); }
   if (ev.type === 'crack') { sparks.burst(ev.x, ev.y, 12, 8, ['#1fd0c8', '#b4fff4', '#ffd93b']); sparks.text(ev.x, ev.y - 14, 'Knack!', false); if (real) buzz(25); }
   if (ev.type === 'letter') sparks.text(ev.x, ev.y - 12, ev.letter, true);

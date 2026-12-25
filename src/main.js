@@ -11,12 +11,12 @@ import * as audio from './audio.js';
 import { setMusic, tempo } from './music.js';
 import { keepGame, keptGame, reach, reachedWorld } from './save.js';
 import * as online from './online.js';
-import { platform, findUpdate, apkUrl } from './install.js';
+import { platform, findUpdate, apkUrl, APP_VERSION } from './install.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage'), ctx = stage.getContext('2d', { alpha: false });
 const KEY = 'seifenwerk'; // alter Arbeitstitel; bleibt, damit gespeicherte Fortschritte erhalten sind
-const store = { size: 100, swap: false, sound: true, music: true, vib: true, spring: false, design: false, best: 0, tips: 0, god: true };
+const store = { size: 100, swap: false, sound: true, music: true, vib: true, spring: false, design: '', best: 0, tips: 0, god: true };
 try { Object.assign(store, JSON.parse(localStorage.getItem(KEY)) ?? {}); } catch { /* kein Speicher: Startwerte */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* geht auch ohne */ } };
 
@@ -355,12 +355,14 @@ $('openDesign').onclick = () => {
 };
 // Der Design-Modus ist nur zum Testen da: siebenmal schnell auf den Titel tippen zeigt oder versteckt den Knopf auf diesem Gerät.
 let taps = 0, lastTap = 0;
-$('openDesign').hidden = !store.design;
+// Gemerkt wird die Version, in der er eingeschaltet wurde: Nach jedem Update ist er wieder aus.
+const designOn = () => store.design === APP_VERSION;
+$('openDesign').hidden = !designOn();
 $('title').querySelector('h1').onclick = (e) => {
   taps = e.timeStamp - lastTap < 1200 ? taps + 1 : 1; lastTap = e.timeStamp;
   if (taps < 7) return;
-  taps = 0; store.design = !store.design; save();
-  $('openDesign').hidden = !store.design;
+  taps = 0; store.design = designOn() ? '' : APP_VERSION; save();
+  $('openDesign').hidden = !designOn();
 };
 $('closeDesign').onclick = () => { $('design').hidden = true; };
 $('nextRoom').onclick = () => test((game.room + 1) % ROOMS.length);

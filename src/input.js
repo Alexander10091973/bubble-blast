@@ -5,9 +5,15 @@ const KEYS = {
 };
 const DEAD = 9, REACH = 40;
 
-/** Welcher Knopf ist gemeint? Es zählt der nähere, denn der Daumen trifft selten genau. */
-export const nearerPad = (x, y, jump, blow) =>
-  Math.hypot(x - jump.x, y - jump.y) - jump.r <= Math.hypot(x - blow.x, y - blow.y) - blow.r ? 'jump' : 'blow';
+/** Welcher Knopf ist gemeint? Springen nur direkt auf seinem Knopf, denn ein falscher Sprung kostet Herzen.
+ *  Pusten auch knapp daneben. Weiter weg passiert nichts ('none').
+ *  now: der Knopf, auf dem der Finger schon liegt. Er bleibt, bis der Finger wirklich auf dem anderen ist. */
+export function padAt(x, y, jump, blow, now = 'none') {
+  const off = (b) => (Math.hypot(x - b.x, y - b.y) - b.r) / b.r; // 0 = Rand, 1 = noch einmal so weit weg
+  if (now === 'blow') return off(jump) <= 0 ? 'jump' : now;
+  if (now === 'jump') return off(blow) <= 0 ? 'blow' : now;
+  return off(jump) <= 0.1 ? 'jump' : off(blow) <= 1.2 ? 'blow' : 'none';
+}
 
 export function createInput({ layer, stick, padJump, padBlow, onDevice, onPause, onMenu }) {
   const keys = new Set(), touches = new Map(), edge = { jump: false, blow: false, power: false };
@@ -28,10 +34,11 @@ export function createInput({ layer, stick, padJump, padBlow, onDevice, onPause,
     e.preventDefault();
     const x = e.clientX, y = e.clientY, stickSide = (x < innerWidth / 2) !== swap;
     const power = pads.power && Math.hypot(x - pads.power.x, y - pads.power.y) < pads.power.r + 5; // eng, damit man sie nicht aus Versehen auslöst
-    const role = power ? 'power' : stickSide ? 'stick' : nearerPad(x, y, pads.jump, pads.blow);
+    const byBlow = Math.hypot(x - pads.blow.x, y - pads.blow.y) < pads.blow.r * 1.5; // hochkant reicht Pusten bis an die Stickhälfte
+    const role = power ? 'power' : stickSide && !byBlow ? 'stick' : padAt(x, y, pads.jump, pads.blow);
     if (role === 'stick' && [...touches.values()].some((t) => t.role === 'stick')) return;
     touches.set(e.pointerId, { role, x, y, ox: x, oy: y });
-    if (role !== 'stick') edge[role] = true;
+    if (role in edge) edge[role] = true;
     show();
   });
   addEventListener('pointermove', (e) => {
@@ -42,7 +49,7 @@ export function createInput({ layer, stick, padJump, padBlow, onDevice, onPause,
       if (t.x - t.ox > REACH) t.ox = t.x - REACH;
       if (t.ox - t.x > REACH) t.ox = t.x + REACH;
     } else if (t.role !== 'power') {
-      const role = nearerPad(t.x, t.y, pads.jump, pads.blow);
+      const role = padAt(t.x, t.y, pads.jump, pads.blow, t.role);
       if (role !== t.role) { t.role = role; edge[role] = true; }
     }
     show();
@@ -99,7 +106,8 @@ export function createInput({ layer, stick, padJump, padBlow, onDevice, onPause,
       const out = { left: !!held.left, right: !!held.right, jump: !!held.jump, blow: !!held.blow, jumpEdge: edge.jump, blowEdge: edge.blow, powerEdge: edge.power };
       for (const c of keys) out[KEYS[c]] = true;
       for (const t of touches.values()) {
-        if (t.role !== 'stick') out[t.role] = true;
+        if (t.role in edge) out[t.role] = true;
+        else if (t.role !== 'stick') continue;
         else if (t.x - t.ox > DEAD) out.right = true;
         else if (t.ox - t.x > DEAD) out.left = true;
       }

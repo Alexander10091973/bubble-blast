@@ -118,8 +118,14 @@ function progress(g) {
   }
 }
 
-/** Farbaufgabe: erst alle der einen Art wegräumen, dann alle der nächsten. Freiwillig, der Lohn ist eine Schatztruhe. */
 export const dirty = (g) => [...g.enemies, ...g.bubbles.flatMap((b) => b.in)];
+/** Wie nah war man am Ziel, als die Herzen ausgingen? 2 = fast geschafft, 1 = knapp, 0 = weiter weg. */
+export function howClose(g) {
+  if (!g.bosses.length) return g.phase === 'over' && dirty(g).length <= 2 ? 1 : 0;
+  const left = g.bosses.reduce((s, b) => s + b.stage - (b.held ? 1 : b.foam / FOAM_NEED), 0), all = newBosses(roomOf(g).boss).reduce((s, b) => s + b.stage, 0);
+  return left <= 1 ? 2 : left <= all / 2 ? 1 : 0;
+}
+/** Farbaufgabe: erst alle der einen Art wegräumen, dann alle der nächsten. Freiwillig, der Lohn ist eine Schatztruhe. */
 function stepOrder(g) {
   const o = g.order;
   if (!o || o.failed || o.at === o.kinds.length) return;

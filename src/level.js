@@ -326,7 +326,7 @@ export const ROOMS = [
     '#      ======      #',
     '#  T            P  #',
     '####    ####    ####'] },
-  { name: 'Der Rohrkönig', look: [3, 'pipes'], boss: 2, map: [
+  { name: 'Der Blubberkönig', look: [3, 'pipes'], boss: 2, map: [
     '#                  #',
     '#                  #',
     '#                  #',

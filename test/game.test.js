@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, fireLine, step, NO_INPUT, TUB_POINTS, POINTS, HEARTS, MAX_HEARTS, HURRY, FLOOD, WORD, lifeAt, RAIN, RAIN_POINTS, ITEM_POINTS } from '../src/game.js';
+import { newGame, fireLine, howClose, step, NO_INPUT, TUB_POINTS, POINTS, HEARTS, MAX_HEARTS, HURRY, FLOOD, WORD, lifeAt, RAIN, RAIN_POINTS, ITEM_POINTS } from '../src/game.js';
 import { bubble, FULL_LIFE } from '../src/bubbles.js';
 import { crumb, make } from '../src/enemies.js';
 import { POWERS, CHOICES, CHEST_FIRE } from '../src/powers.js';
@@ -414,7 +414,7 @@ test('Der Klumpen: einschäumen, hineinspringen, dreimal', () => {
 /** Bosskampf Schritt für Schritt; der Otter steht still und ist unverwundbar. */
 const watch = (room, n, look) => { const g = newGame(4, { room, god: true }); for (let i = 0; i < n; i++) { step(g, NO_INPUT); look(g, i); } return g; };
 
-test('Endgegner: nie zwei Angriffe zugleich, jeder kündigt sich an, höchstens drei Helfer (Rohrkönig vier)', () => {
+test('Endgegner: nie zwei Angriffe zugleich, jeder kündigt sich an, höchstens drei Helfer (Blubberkönig vier)', () => {
   for (const room of [19, 29, 39, 49]) {
     const acts = new Set(), before = new Map();
     watch(room, 6000, (g) => {
@@ -465,6 +465,15 @@ test('Drache: Atem schiebt ohne zu verletzen, der Blitz trifft nur auf der Linie
     const g = attack('bolt', { angle: Math.PI / 2 }, (b) => ({ x: b.x + off, y: 224 }));
     run(g, 12); assert.equal(g.player.hearts, hearts, `${off} neben der Linie`);
   }
+});
+
+test('Aufmunterung: fast geschafft und knapp nur, wenn es stimmt', () => {
+  const g = newGame(2, { room: 19 }), b = g.bosses[0];
+  assert.equal(howClose(g), 0);
+  b.stage = 1; assert.equal(howClose(g), 2);
+  Object.assign(b, { stage: 2, foam: 10 }); assert.equal(howClose(g), 1);
+  const r = newGame(2, { room: 4 }); r.phase = 'over'; assert.equal(howClose(r), 0);
+  r.enemies.length = 1; assert.equal(howClose(r), 1);
 });
 
 test('Plattformen halten Feuer auf, bei freiem Weg trifft es', () => {

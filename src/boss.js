@@ -4,7 +4,7 @@
 // - Jeder Angriff kündigt sich sichtbar an (aim), dabei wird der Gegner langsam.
 // - Es läuft immer nur ein Angriff, auch bei den Zwillingen. Danach ist Pause (rest).
 // - Wer lange an einer Stelle steht, wird dort gezielt angegriffen (camp). Danach ist der Gegner kurz benommen (daze), dann zählt Schaum doppelt.
-// - Herbeigerufene Monster haben eine Obergrenze (MAX_HELPERS, beim Rohrkönig helpers).
+// - Herbeigerufene Monster haben eine Obergrenze (MAX_HELPERS, beim Blubberkönig helpers).
 import { TILE, W, H } from './level.js';
 
 export const FOAM_NEED = 14, BOSS_HELD = 420, SPIT_EVERY = 420, MAX_HELPERS = 3, FOG_LIFE = 540, FOG_R = 80;

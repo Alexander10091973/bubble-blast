@@ -1,5 +1,5 @@
 // Bildschirm, Menüs und Spieltakt.
-import { newGame, step, fireLine, HURRY, lifeAt, W, H, HEARTS, NO_INPUT, VERSION } from './game.js';
+import { newGame, step, fireLine, howClose, HURRY, lifeAt, W, H, HEARTS, NO_INPUT, VERSION } from './game.js';
 import { ROOMS, WORLDS, PER_WORLD, roomOf } from './level.js';
 import { POWERS, CHOICES, CHEST_FIRE } from './powers.js';
 import { KINDS, make } from './enemies.js';
@@ -300,9 +300,16 @@ function keepScore() {
   if (record) { store.best = game.score; save(); }
   return record;
 }
+const CHEERS = [["Versuch's nochmal!", 'Nicht aufgeben!', "Gleich nochmal, du schaffst das!"], ['Das war knapp!', 'Da hat nicht viel gefehlt!'], ['Fast geschafft!', 'So nah dran!']];
+/** Aufmunterung nach einer Niederlage, passend dazu, wie knapp es war; nie zweimal hintereinander dieselbe. */
+let cheered = '';
+function cheer() {
+  const list = CHEERS[howClose(game)].filter((c) => c !== cheered);
+  return (cheered = list[Math.floor(Math.random() * list.length)]);
+}
 function finish() {
   const won = game.phase === 'won', record = keepScore();
-  $('endHead').textContent = won ? 'Die Seifenfabrik ist sauber!' : 'Das war zu schmutzig';
+  $('endHead').textContent = won ? 'Die Seifenfabrik ist sauber!' : cheer();
   $('endText').textContent = `${game.score.toLocaleString('de-DE')} Punkte. ` +
     (record ? 'Das ist dein neuer Rekord. ' : `Dein Rekord: ${store.best.toLocaleString('de-DE')}. `) +
     (game.best ? `Vollste Blase: ${game.best}.` : 'Tipp: Spring in die vollen Blasen.');

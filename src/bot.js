@@ -55,6 +55,7 @@ export function botInput(g) {
   if (boss && !boss.held) out.blow = p.fire > 0 || g.tick % 24 < 12; // Blasen steigen auf und treffen auch von unten
   const dx = goal.x - p.x, up = p.y - goal.y;
   if (goal.in && Math.abs(dx) < 14 && up < 72 && up > 0) { if (p.ground && g.tick % 6 === 0) out.jumpEdge = out.jump = true; go(Math.abs(dx) > 3 ? dx : 0); return out; }
+  if (roomOf(g).nests && p.ground && Math.abs(up) <= 34 && (p.hitWall || tileAt(Math.floor((p.x + (Math.sign(dx) || 1) * 10) / TILE), Math.round(p.y / TILE)) === ' ')) { go(Math.abs(dx) > 3 ? dx : 0); if (g.tick % 6 === 0) out.jumpEdge = out.jump = true; return out; }
   if (roomOf(g).climb) { // Nester: an der Außenwand auf eigenen Blasen hinauf, dann über den Rand hinein
     const wall = p.x < W / 2 ? -1 : 1, edge = (wall < 0 ? p.x : W - p.x) - TILE, hop = () => { if (g.tick % 6 === 0) out.jumpEdge = out.jump = true; };
     if (!p.ground && edge < 12 && p.y > Math.max(goal.y - 20, 40)) { go(wall); out.blow = true; return out; }

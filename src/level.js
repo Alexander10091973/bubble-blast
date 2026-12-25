@@ -6,6 +6,7 @@ export const TILE = 16, COLS = 20, ROWS = 15, W = COLS * TILE, H = ROWS * TILE;
 /**
  * special: welche Spezialblasen hereinschweben. look: Farbe und Hintergrundbild.
  * climb: die Monster sitzen in Nestern, an die man nur über eigene Blasen kommt (an der Wand hinauf).
+ * nests: Nester, die man auch springend erreicht (Hinweis für den Mitspieler in bot.js).
  * tub: Waschzuber, läuft nach so vielen Blasen über, dann klettert ein Monster heraus. Faustregel: dreimal so viele, wie man mindestens braucht; Blasen, auf denen man federt, zählen nicht.
  * order: Farbaufgabe, erst alle Monster der ersten Art, dann alle der nächsten; dafür gibt es eine Schatztruhe.
  * flow: Luftströmungen als Rechtecke [Spalte, Zeile, bis Spalte, bis Zeile, Richtung ^ v < >]; sonst geht es nach oben.
@@ -274,24 +275,24 @@ export const ROOMS = [
     '#                  #',
     '#        T         #',
     '####################'] },
-  { name: 'Sanduhr', look: [5, 'bottles'], special: ['water'],
-    // alles rieselt durch die Mitte nach unten
-    flow: [[5, 3, 8, 6, '>'], [11, 3, 14, 6, '<'], [9, 3, 10, 9, 'v']], map: [
+  { name: 'Sanduhr', look: [5, 'bottles'], nests: true, special: ['water'],
+    // Glutköpfe über der Engstelle, Spucker in den Seitentaschen: Die Mitte ist gefährlich, und die Luft trägt Blasen von dort weg nach außen
+    flow: [[6, 0, 9, 2, '<'], [10, 0, 13, 2, '>'], [8, 5, 11, 9, 'v'], [5, 10, 9, 13, '<'], [10, 10, 14, 13, '>']], map: [
     '#                  #',
     '#                  #',
     '#                  #',
-    '#  K            K  #',
-    '#  ##          ##  #',
+    '#  K   #G  G#   K  #',
+    '#  ##  ======  ##  #',
     '#   ##        ##   #',
-    '#    ##S    S##    #',
-    '#     ##    ##     #',
-    '#     B##  ##B     #',
-    '#     ##    ##     #',
+    '#    ##      ##    #',
+    '#     ==    ==     #',
+    '#S K #        # P S#',
+    '#======      ======#',
     '#    ##      ##    #',
     '#   ##        ##   #',
     '#                  #',
-    '#  T            K  #',
-    '########    ########'] },
+    '#      T    S      #',
+    '####  ########  ####'] },
   { name: 'Irrgarten', look: [6, 'pipes'], special: ['water', 'spark'],
     flow: [[7, 6, 13, 7, '<']], map: [
     '#                  #',
